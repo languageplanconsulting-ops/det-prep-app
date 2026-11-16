@@ -7,6 +7,8 @@ import { AdminWritingStarters } from "@/components/practice/AdminWritingStarters
 import { EssayHintPanel } from "@/components/writing/EssayHintPanel";
 import { EssayPatternPicker } from "@/components/writing/EssayPatternPicker";
 import { StickyExamCTA } from "@/components/practice/StickyExamCTA";
+import { TimerToggle } from "@/components/practice/TimerToggle";
+import { usePracticeTimerPref } from "@/lib/practice-timer-pref";
 import { StudySessionBoundary } from "@/components/practice/StudySessionBoundary";
 import { PersistentWeaknessModal } from "@/components/practice/PersistentWeaknessModal";
 import { VipAiFeedbackQuotaBanner } from "@/components/vip/VipAiFeedbackQuotaBanner";
@@ -83,6 +85,8 @@ export function ReadWriteSession({
   >(offerModes ? "mode-pick" : "prep-pick");
   const [iwFollowUp, setIwFollowUp] = useState<WritingFollowUpPrompt | null>(null);
   const [iwAnswer, setIwAnswer] = useState("");
+  // Interactive Writing can be practised without the real-test clock.
+  const [iwTimerOn, setIwTimerOn] = usePracticeTimerPref();
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [essay, setEssay] = useState("");
   const [followUpAnswers, setFollowUpAnswers] = useState<string[]>([]);
@@ -138,7 +142,9 @@ export function ReadWriteSession({
     return unsubscribe;
   }, [mounted, topicId]);
 
-  const ticking = phase === "prep-run" || phase === "iw-prep" || phase === "iw-write" || (phase === "iw-follow" && !submitting);
+  const ticking =
+    phase === "prep-run" ||
+    (iwTimerOn && (phase === "iw-prep" || phase === "iw-write" || (phase === "iw-follow" && !submitting)));
   useEffect(() => {
     if (!ticking) return;
     const id = window.setInterval(() => {
@@ -359,6 +365,7 @@ export function ReadWriteSession({
   return (
     <StudySessionBoundary skill="production" exerciseType="read_then_write" setId={topicId}>
     <InteractiveWritingClock
+      enabled={iwTimerOn}
       phase={phase}
       secondsLeft={secondsLeft}
       onPrepDone={() => {
@@ -451,19 +458,33 @@ export function ReadWriteSession({
               </ul>
             </button>
           </div>
+          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-neutral-200 pt-4">
+            <TimerToggle on={iwTimerOn} onChange={setIwTimerOn} />
+            <span className="text-xs text-neutral-600">
+              {iwTimerOn
+                ? "Interactive Writing: จับเวลา 30 วิ / 5 นาที / 3 นาที เหมือนสอบจริง"
+                : "Interactive Writing: ไม่จำกัดเวลา กดไปขั้นต่อไปเอง"}
+            </span>
+          </div>
         </BrutalPanel>
       ) : null}
 
 
       {phase === "iw-prep" ? (
         <BrutalPanel title="Interactive Writing · อ่านโจทย์" variant="accent">
-          <p className="text-sm text-neutral-600">คุณจะได้เขียน 5 นาที แล้วตามด้วยคำถามต่ออีก 3 นาที</p>
+          <p className="text-sm text-neutral-600">
+            {iwTimerOn ? "คุณจะได้เขียน 5 นาที แล้วตามด้วยคำถามต่ออีก 3 นาที" : "เขียนตอบโจทย์ แล้วตามด้วยคำถามต่อ 1 ข้อ (ไม่จับเวลา)"}
+          </p>
           <p className="mt-4 rounded-lg border-2 border-black bg-white p-4 text-base font-medium text-neutral-900">
             {topic.promptEn}
           </p>
           {topic.promptTh ? <p className="mt-2 text-sm text-neutral-600">{topic.promptTh}</p> : null}
           <div className="mt-4 flex items-center justify-between gap-3">
-            <p className="ep-stat text-3xl font-black text-ep-blue">{fmtClock(secondsLeft)}</p>
+            {iwTimerOn ? (
+              <p className="ep-stat text-3xl font-black text-ep-blue">{fmtClock(secondsLeft)}</p>
+            ) : (
+              <p className="text-sm font-bold text-neutral-500">ไม่จับเวลา — อ่านจนพร้อมแล้วกดเริ่ม</p>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -479,7 +500,13 @@ export function ReadWriteSession({
       ) : null}
 
       {phase === "iw-write" || phase === "iw-loading" || phase === "iw-follow" ? (
-        <BrutalPanel title={phase === "iw-follow" ? "ขั้นที่ 2 · คำถามต่อ (3 นาที)" : "ขั้นที่ 1 · เขียนตอบโจทย์ (5 นาที)"}>
+        <BrutalPanel
+          title={
+            phase === "iw-follow"
+              ? `ขั้นที่ 2 · คำถามต่อ${iwTimerOn ? " (3 นาที)" : ""}`
+              : `ขั้นที่ 1 · เขียนตอบโจทย์${iwTimerOn ? " (5 นาที)" : ""}`
+          }
+        >
           <div className="mb-4 flex items-center justify-between gap-3">
             <div className="flex gap-2 text-[11px] font-black uppercase tracking-wide">
               <span className={`rounded-full px-2.5 py-1 ${phase === "iw-follow" ? "bg-emerald-100 text-emerald-800" : "bg-[#004AAD] text-[#FFCC00]"}`}>
@@ -490,9 +517,13 @@ export function ReadWriteSession({
               </span>
             </div>
             {phase !== "iw-loading" ? (
-              <p className={`ep-stat text-2xl font-black ${secondsLeft <= 30 ? "text-red-600" : "text-ep-blue"}`}>
-                {fmtClock(secondsLeft)}
-              </p>
+              iwTimerOn ? (
+                <p className={`ep-stat text-2xl font-black ${secondsLeft <= 30 ? "text-red-600" : "text-ep-blue"}`}>
+                  {fmtClock(secondsLeft)}
+                </p>
+              ) : (
+                <p className="text-sm font-bold text-neutral-500">ไม่จับเวลา</p>
+              )
             ) : null}
           </div>
           <div className={phase === "iw-follow" ? "grid gap-4 md:grid-cols-2" : ""}>
@@ -754,12 +785,14 @@ export function ReadWriteSession({
 
 /** Fires the Interactive Writing phase changes when a clock reaches zero (kept out of the render body). */
 function InteractiveWritingClock({
+  enabled,
   phase,
   secondsLeft,
   onPrepDone,
   onMainDone,
   onFollowDone,
 }: {
+  enabled: boolean;
   phase: string;
   secondsLeft: number;
   onPrepDone: () => void;
@@ -767,12 +800,12 @@ function InteractiveWritingClock({
   onFollowDone: () => void;
 }) {
   useEffect(() => {
-    if (secondsLeft !== 0) return;
+    if (secondsLeft !== 0 || !enabled) return;
     if (phase === "iw-prep") onPrepDone();
     else if (phase === "iw-write") onMainDone();
     else if (phase === "iw-follow") onFollowDone();
     // only the zero crossing matters; the callbacks change every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, secondsLeft]);
+  }, [phase, secondsLeft, enabled]);
   return null;
 }

@@ -5,6 +5,8 @@ import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { ExamTimer } from "../../../components/ExamTimer";
 import { LuxuryPressable } from "../../../components/LuxuryPressable";
 import { ScreenLoader } from "../../../components/MascotLoader";
+import { TimerToggle } from "../../../components/TimerToggle";
+import { useTimerPref } from "../../../lib/timer-pref";
 import { AnimatedScore, FadeInItem, ResultMascot } from "../../../components/Motion";
 import { useCountdown } from "../../../hooks/useCountdown";
 import { useLuxuryRouter } from "../../../hooks/useLuxuryRouter";
@@ -65,7 +67,8 @@ export default function SentenceFillExamScreen() {
     void load();
   }, [load]);
 
-  const timer = useCountdown(SFITB_SECONDS_PER_ITEM, phase === "run", () => next());
+  const [timerOn, setTimerOn] = useTimerPref();
+  const timer = useCountdown(SFITB_SECONDS_PER_ITEM, phase === "run" && timerOn, () => next());
 
   const item = data?.items[idx];
 
@@ -113,6 +116,11 @@ export default function SentenceFillExamScreen() {
     setTimeout(() => inputRef.current?.focus(), 0);
   }
 
+  const toggleTimer = (on: boolean) => {
+    setTimerOn(on);
+    if (on) timer.reset(SFITB_SECONDS_PER_ITEM);
+  };
+
   const start = () => {
     setIdx(0);
     setTyped("");
@@ -146,7 +154,7 @@ export default function SentenceFillExamScreen() {
           <Text style={styles.meta}>{t(`รอบที่ ${data.round} · ${data.items.length} ประโยค`, `Round ${data.round} · ${data.items.length} sentences`)}</Text>
           {[
             t("📝 ประโยคละ 1 คำ ให้ตัวอักษรแรกมาแล้ว เติมที่เหลือให้ครบทุกช่อง", "📝 One word per sentence — the first letters are given, fill in the rest"),
-            t(`⏱ ข้อละ ${SFITB_SECONDS_PER_ITEM} วินาที หมดเวลาระบบส่งให้อัตโนมัติ ย้อนกลับไม่ได้`, `⏱ ${SFITB_SECONDS_PER_ITEM} seconds each — time's up moves you on, no going back`),
+            t(`⏱ สอบจริงให้ข้อละ ${SFITB_SECONDS_PER_ITEM} วินาที หมดเวลาระบบส่งให้อัตโนมัติ ย้อนกลับไม่ได้`, `⏱ The real test gives ${SFITB_SECONDS_PER_ITEM} seconds each — time's up moves you on, no going back`),
             t("🎯 วัดคำศัพท์ในบริบท + รูปคำ (-ly, -tion, -ing, พหูพจน์)", "🎯 Tests vocabulary in context and word form (-ly, -tion, -ing, plurals)"),
             t("💡 ดูคำใบ้ภาษาไทยได้ แต่ข้อนั้นได้ครึ่งคะแนน (ข้อสอบจริงไม่มีคำใบ้)", "💡 A Thai hint is available but halves that item (the real test has none)"),
           ].map((line) => (
@@ -155,6 +163,12 @@ export default function SentenceFillExamScreen() {
             </Text>
           ))}
         </FadeInItem>
+        <View style={styles.timerRow}>
+          <TimerToggle on={timerOn} onChange={toggleTimer} />
+          <Text style={styles.timerNote}>
+            {timerOn ? t("ข้อละ 20 วินาที แบบสอบจริง", "20 s each, like the real test") : t("ไม่จำกัดเวลา กดส่งเองทีละข้อ", "No time limit — submit each one yourself")}
+          </Text>
+        </View>
         <LuxuryPressable style={[styles.btn]} sound="submit" onPress={start}>
           <Text style={styles.btnText}>{t("เริ่มทำข้อสอบ", "Start")}</Text>
         </LuxuryPressable>
@@ -234,7 +248,13 @@ export default function SentenceFillExamScreen() {
         blurOnSubmit={false}
       />
       <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <ExamTimer left={timer.left} total={SFITB_SECONDS_PER_ITEM} label={t(`ข้อ ${idx + 1}/${data.items.length}`, `Item ${idx + 1}/${data.items.length}`)} urgentAt={5} />
+        {timerOn ? (
+          <ExamTimer left={timer.left} total={SFITB_SECONDS_PER_ITEM} label={t(`ข้อ ${idx + 1}/${data.items.length}`, `Item ${idx + 1}/${data.items.length}`)} urgentAt={5} />
+        ) : (
+          <View style={styles.untimedBar}>
+            <Text style={styles.untimedText}>{t(`ข้อ ${idx + 1}/${data.items.length} · ไม่จับเวลา`, `Item ${idx + 1}/${data.items.length} · no timer`)}</Text>
+          </View>
+        )}
         <Text style={styles.instr}>Complete the sentence with the correct word</Text>
         <LuxuryPressable style={[styles.sentenceCard]} sound="none" scaleTo={1} onPress={() => inputRef.current?.focus()}>
           <Text style={styles.sentence}>
@@ -287,6 +307,10 @@ const styles = StyleSheet.create({
   title: { marginTop: 10, fontSize: 20, fontWeight: "900", color: "#111" },
   meta: { marginTop: 2, fontSize: 13, fontWeight: "700", color: "#6B7280", marginBottom: 8 },
   rule: { marginTop: 8, fontSize: 14, color: "#374151", lineHeight: 21 },
+  timerRow: { marginTop: 16, gap: 8 },
+  timerNote: { fontSize: 12, color: "#6B7280", fontWeight: "700" },
+  untimedBar: { backgroundColor: "#fff", borderRadius: 14, borderWidth: 1, borderColor: "#E5E7EB", padding: 12 },
+  untimedText: { fontSize: 13, fontWeight: "800", color: "#6B7280" },
   keyInput: { position: "absolute", top: 0, left: 0, width: 1, height: 1, opacity: 0 },
   instr: { marginTop: 18, fontSize: 16, fontWeight: "800", color: "#111", textAlign: "center" },
   sentenceCard: {

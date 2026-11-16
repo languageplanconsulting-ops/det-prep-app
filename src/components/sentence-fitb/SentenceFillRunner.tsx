@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StudySessionBoundary } from "@/components/practice/StudySessionBoundary";
+import { TimerToggle } from "@/components/practice/TimerToggle";
+import { usePracticeTimerPref } from "@/lib/practice-timer-pref";
 import { postPracticeAttempt } from "@/lib/practice-attempts-sync";
 import { finalizeLatestStudySession } from "@/lib/study-tracker";
 import {
@@ -35,6 +37,7 @@ export function SentenceFillRunner({ exam }: { exam: SfitbExam }) {
   const [hintUsed, setHintUsed] = useState(false);
   const [left, setLeft] = useState(SFITB_SECONDS_PER_ITEM);
   const [results, setResults] = useState<Result[]>([]);
+  const [timerOn, setTimerOn] = usePracticeTimerPref();
   const inputRef = useRef<HTMLInputElement>(null);
   const setId = exam.id;
 
@@ -44,16 +47,19 @@ export function SentenceFillRunner({ exam }: { exam: SfitbExam }) {
   const [before, after] = item.sentence.split("{blank}");
 
   useEffect(() => {
-    if (phase !== "run") return;
+    if (phase === "run") inputRef.current?.focus();
+  }, [phase, idx]);
+
+  useEffect(() => {
+    if (phase !== "run" || !timerOn) return;
     const endAt = Date.now() + SFITB_SECONDS_PER_ITEM * 1000;
     setLeft(SFITB_SECONDS_PER_ITEM);
     const id = window.setInterval(() => {
       const remain = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
       setLeft(remain);
     }, 200);
-    inputRef.current?.focus();
     return () => window.clearInterval(id);
-  }, [phase, idx]);
+  }, [phase, idx, timerOn]);
 
   const finish = (all: Result[]) => {
     setResults(all);
@@ -93,7 +99,7 @@ export function SentenceFillRunner({ exam }: { exam: SfitbExam }) {
 
   // Time's up → whatever is typed is submitted, as on the real test.
   useEffect(() => {
-    if (phase === "run" && left === 0) next();
+    if (phase === "run" && timerOn && left === 0) next();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [left, phase]);
 
@@ -123,14 +129,20 @@ export function SentenceFillRunner({ exam }: { exam: SfitbExam }) {
             <p className="mt-1 text-sm text-slate-600">รอบที่ {exam.round} · {total} ประโยค</p>
             <ul className="mt-5 space-y-2 text-sm text-slate-700">
               <li>📝 ประโยคละ 1 คำที่หายไป ให้ตัวอักษรแรกมาแล้ว เติมที่เหลือให้ครบทุกช่อง</li>
-              <li>⏱ ข้อละ {SFITB_SECONDS_PER_ITEM} วินาที หมดเวลาระบบส่งให้อัตโนมัติ ย้อนกลับไม่ได้</li>
+              <li>⏱ สอบจริงให้ข้อละ {SFITB_SECONDS_PER_ITEM} วินาที หมดเวลาระบบส่งให้อัตโนมัติ ย้อนกลับไม่ได้</li>
               <li>🎯 วัดคำศัพท์ในบริบท + รูปคำ (เช่น -ly, -tion, -ing, พหูพจน์)</li>
               <li>💡 กดดูคำใบ้ภาษาไทยได้ แต่ข้อนั้นได้คะแนนครึ่งเดียว (ข้อสอบจริงไม่มีคำใบ้)</li>
             </ul>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <TimerToggle on={timerOn} onChange={setTimerOn} />
+              <span className="text-xs text-slate-500">
+                {timerOn ? "ฝึกแบบสอบจริง ข้อละ 20 วินาที" : "ไม่มีเวลาจำกัด กดส่งเองทีละข้อ"}
+              </span>
+            </div>
             <button
               type="button"
               onClick={() => setPhase("run")}
-              className="mt-6 w-full rounded-xl bg-[#004AAD] py-3.5 text-base font-bold text-[#FFCC00] hover:opacity-90"
+              className="mt-5 w-full rounded-xl bg-[#004AAD] py-3.5 text-base font-bold text-[#FFCC00] hover:opacity-90"
             >
               เริ่มทำข้อสอบ →
             </button>
@@ -209,19 +221,26 @@ export function SentenceFillRunner({ exam }: { exam: SfitbExam }) {
     );
   }
 
-  const urgent = left <= 5;
+  const urgent = timerOn && left <= 5;
   return (
     <div className="mx-auto max-w-3xl">
       <div className="rounded-2xl bg-white ring-1 ring-black/5">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
-          <p className={`text-sm font-black ${urgent ? "text-rose-600" : "text-slate-800"}`}>
-            ⏱ 0:{String(left).padStart(2, "0")} <span className="font-medium text-slate-500">สำหรับข้อนี้</span>
-          </p>
-          <p className="text-xs font-bold text-slate-500">
-            ข้อ {idx + 1}/{total}
-          </p>
+          {timerOn ? (
+            <p className={`text-sm font-black ${urgent ? "text-rose-600" : "text-slate-800"}`}>
+              ⏱ 0:{String(left).padStart(2, "0")} <span className="font-medium text-slate-500">สำหรับข้อนี้</span>
+            </p>
+          ) : (
+            <p className="text-sm font-bold text-slate-500">ไม่จับเวลา</p>
+          )}
+          <div className="flex items-center gap-3">
+            <TimerToggle on={timerOn} onChange={setTimerOn} className="hidden sm:inline-flex" />
+            <p className="text-xs font-bold text-slate-500">
+              ข้อ {idx + 1}/{total}
+            </p>
+          </div>
         </div>
-        <div className="h-1 bg-slate-100">
+        <div className={`h-1 bg-slate-100 ${timerOn ? "" : "invisible"}`}>
           <div
             className={`h-1 transition-all ${urgent ? "bg-rose-500" : "bg-[#004AAD]"}`}
             style={{ width: `${(left / SFITB_SECONDS_PER_ITEM) * 100}%` }}

@@ -101,6 +101,7 @@ function ReadingExamRunner({
   };
   return (
     <InteractiveReadingRunner
+      allowTimerToggle
       sets={[irSet]}
       progressTopic="reading-exam"
       backHref={backHref}

@@ -9,6 +9,8 @@ import { MascotLoader, ScreenLoader } from "../../../components/MascotLoader";
 import { FadeInItem } from "../../../components/Motion";
 import { RuleList, StarterChips, TimeUpNotice, WordCountLine } from "../../../components/ProductionBits";
 import { ProductionReportView } from "../../../components/ProductionReportView";
+import { TimerToggle } from "../../../components/TimerToggle";
+import { useTimerPref } from "../../../lib/timer-pref";
 import { useCountdown } from "../../../hooks/useCountdown";
 import { useLuxuryRouter } from "../../../hooks/useLuxuryRouter";
 import { LOAD_FAILED, errorText, roundLabel, useI18n } from "../../../lib/i18n";
@@ -69,6 +71,7 @@ export default function ReadAndWriteSessionScreen() {
 
   const [iwFollowUp, setIwFollowUp] = useState<WritingFollowUpPrompt | null>(null);
   const [iwAnswer, setIwAnswer] = useState("");
+  const [timerOn, setTimerOn] = useTimerPref();
 
   const timer = useCountdown(ESSAY_WRITE_SECONDS, phase === "write" && timed && !timeUp && !sent, () =>
     setTimeUp(true),
@@ -76,7 +79,7 @@ export default function ReadAndWriteSessionScreen() {
   // One clock re-armed for each Interactive Writing step; onDone always sees the current phase.
   const iwTimer = useCountdown(
     IW_PREP_SECONDS,
-    (phase === "iw-prep" || phase === "iw-write" || phase === "iw-follow") && !sent,
+    timerOn && (phase === "iw-prep" || phase === "iw-write" || phase === "iw-follow") && !sent,
     () => {
       if (phase === "iw-prep") beginIwWrite();
       else if (phase === "iw-write") void requestFollowUp();
@@ -109,7 +112,7 @@ export default function ReadAndWriteSessionScreen() {
     startedAtRef.current = Date.now();
     setEssay("");
     setFollowUps(prompts.map(() => ""));
-    setTimed(true);
+    setTimed(timerOn);
     setTimeUp(false);
     setSent(false);
     setSubmitError(null);
@@ -316,6 +319,14 @@ export default function ReadAndWriteSessionScreen() {
               {t(`✍️ เขียน 5 นาที อย่างน้อย ${ESSAY_MIN_WORDS} คำ`, `✍️ 5 minutes, at least ${ESSAY_MIN_WORDS} words`)}
             </Text>
           </LuxuryPressable>
+          <View style={styles.timerRow}>
+            <TimerToggle on={timerOn} onChange={setTimerOn} />
+            <Text style={styles.timerNote}>
+              {timerOn
+                ? t("จับเวลาเหมือนสอบจริง", "Timed like the real test")
+                : t("ไม่จำกัดเวลา กดไปขั้นต่อไปเอง", "No time limit — move on when you're ready")}
+            </Text>
+          </View>
         </FadeInItem>
         <Text style={styles.classicHead}>{t("เคล็ดลับเรียงความ", "Essay tips")}</Text>
         <FadeInItem index={2}>
@@ -365,18 +376,24 @@ export default function ReadAndWriteSessionScreen() {
           </Text>
           <Text style={[styles.step, onFollow ? styles.stepOn : styles.stepOff]}>{t("2 · คำถามต่อ 3 นาที", "2 · Follow-up 3 min")}</Text>
         </View>
-        <ExamTimer
-          left={iwTimer.left}
-          total={phase === "iw-prep" ? IW_PREP_SECONDS : onFollow ? IW_FOLLOW_SECONDS : IW_MAIN_SECONDS}
-          label={phase === "iw-prep" ? t("เวลาอ่านโจทย์", "Time to read") : t("เวลาเขียน", "Time to write")}
-          urgentAt={phase === "iw-prep" ? 5 : 30}
-        />
+        {timerOn ? (
+          <ExamTimer
+            left={iwTimer.left}
+            total={phase === "iw-prep" ? IW_PREP_SECONDS : onFollow ? IW_FOLLOW_SECONDS : IW_MAIN_SECONDS}
+            label={phase === "iw-prep" ? t("เวลาอ่านโจทย์", "Time to read") : t("เวลาเขียน", "Time to write")}
+            urgentAt={phase === "iw-prep" ? 5 : 30}
+          />
+        ) : (
+          <Text style={styles.untimed}>{t("ไม่จับเวลา", "No timer")}</Text>
+        )}
         {promptCard}
 
         {phase === "iw-prep" ? (
           <>
             <Text style={styles.prepNote}>
-              {t("อ่านโจทย์ให้เข้าใจ คิด 2 เหตุผลไว้ในหัว เวลาเขียนจะเริ่มเองเมื่อหมด 30 วินาที", "Read the prompt and pick two reasons. Writing starts automatically after 30 seconds.")}
+              {timerOn
+                ? t("อ่านโจทย์ให้เข้าใจ คิด 2 เหตุผลไว้ในหัว เวลาเขียนจะเริ่มเองเมื่อหมด 30 วินาที", "Read the prompt and pick two reasons. Writing starts automatically after 30 seconds.")
+                : t("อ่านโจทย์ให้เข้าใจ คิด 2 เหตุผลไว้ในหัว พร้อมแล้วกดเริ่มเขียน", "Read the prompt and pick two reasons, then start when you're ready.")}
             </Text>
             <LuxuryPressable style={[styles.btn]} sound="submit" onPress={beginIwWrite}>
               <Text style={styles.btnText}>{t("เริ่มเขียนเลย", "Start writing now")}</Text>
@@ -577,6 +594,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   btnSmall: { paddingHorizontal: 24, paddingVertical: 12 },
+  timerRow: { marginTop: 12, gap: 6 },
+  timerNote: { fontSize: 12, color: "#6B7280", fontWeight: "700" },
   classicHead: { marginTop: 22, fontSize: 14, fontWeight: "900", color: "#6B7280" },
   modeHead: { marginTop: 20, fontSize: 16, fontWeight: "900", color: "#111" },
   modeCard: {

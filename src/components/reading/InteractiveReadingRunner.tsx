@@ -20,6 +20,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { TimerToggle } from "@/components/practice/TimerToggle";
+import { usePracticeTimerPref } from "@/lib/practice-timer-pref";
 import Link from "next/link";
 import { CelebrateMascot } from "@/components/ui/CelebrateMascot";
 import { sfxCelebrate, sfxCorrect, sfxTransition, sfxWrong } from "@/lib/exam-sfx";
@@ -722,6 +724,7 @@ export function InteractiveReadingRunner({
   onTimeUp,
   hideReport = false,
   hostOwnsProgress = false,
+  allowTimerToggle = false,
 }: {
   sets: IrSet[];
   steps?: number[];
@@ -753,10 +756,14 @@ export function InteractiveReadingRunner({
    * log). Without this the runner would also write a lesson-progress row under a topic nothing reads.
    */
   hostOwnsProgress?: boolean;
+  /** Practice surfaces let the learner switch the set clock off; the mock never passes this. */
+  allowTimerToggle?: boolean;
 }) {
   const uid = useLessonUserId();
   const plan: Slot[] = useMemo(() => sets.flatMap((s) => steps.map((st) => ({ set: s, step: st }))), [sets, steps]);
-  const timed = steps.length === IR_STEP_COUNT && sets.length === 1;
+  const fullSet = steps.length === IR_STEP_COUNT && sets.length === 1;
+  const [clockPref, setClockPref] = usePracticeTimerPref();
+  const timed = fullSet && (!allowTimerToggle || clockPref);
 
   const [i, setI] = useState(0);
   const [scores, setScores] = useState<number[]>([]);
@@ -901,9 +908,12 @@ export function InteractiveReadingRunner({
             · {slot.set.topicTh}
           </p>
         )}
-        <Link href={backHref} className="text-2xl leading-none text-slate-400 hover:text-slate-600">
-          ✕
-        </Link>
+        <div className="flex items-center gap-3">
+          {fullSet && allowTimerToggle ? <TimerToggle on={clockPref} onChange={setClockPref} /> : null}
+          <Link href={backHref} className="text-2xl leading-none text-slate-400 hover:text-slate-600">
+            ✕
+          </Link>
+        </div>
       </div>
       <TaskCard key={i} set={slot.set} step={slot.step} onDone={onDone} isLast={i + 1 >= plan.length} glossary={glossary} />
     </div>

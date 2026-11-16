@@ -18,6 +18,8 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useScoreReveal } from "../../../../../hooks/useScoreReveal";
 import { useLuxuryRouter } from "../../../../../hooks/useLuxuryRouter";
 import { LuxuryPressable } from "../../../../../components/LuxuryPressable";
+import { TimerToggle } from "../../../../../components/TimerToggle";
+import { useTimerPref } from "../../../../../lib/timer-pref";
 import { InteractiveReadingTask } from "../../../../../components/InteractiveReadingTask";
 import { finishStudySession, startStudySession, postPracticeAttempt } from "../../../../../lib/api";
 import { fetchInteractiveReadingSet } from "../../../../../lib/interactive-reading-api";
@@ -154,7 +156,8 @@ export default function ReadingSessionScreen() {
   );
 
   // one clock for the whole set
-  const ticking = phase === "quiz" && !!irSet && !loading;
+  const [timerOn, setTimerOn] = useTimerPref();
+  const ticking = phase === "quiz" && !!irSet && !loading && timerOn;
   useEffect(() => {
     if (!ticking) return;
     const id = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
@@ -285,9 +288,15 @@ export default function ReadingSessionScreen() {
     <View style={styles.screen}>
       <View style={styles.topBar}>
         <View style={styles.clockRow}>
-          <Text style={styles.clockIcon}>🕐</Text>
-          <Text style={[styles.clock, urgent ? styles.clockUrgent : null]}>{mmss(left)}</Text>
-          <Text style={styles.clockLabel}>{irRemainingLabel(step, t)}</Text>
+          {timerOn ? (
+            <>
+              <Text style={styles.clockIcon}>🕐</Text>
+              <Text style={[styles.clock, urgent ? styles.clockUrgent : null]}>{mmss(left)}</Text>
+              <Text style={styles.clockLabel}>{irRemainingLabel(step, t)}</Text>
+            </>
+          ) : (
+            <Text style={styles.clockLabel}>{irRemainingLabel(step, t)}</Text>
+          )}
         </View>
         <View style={styles.dots}>
           {Array.from({ length: IR_STEP_COUNT }, (_, i) => (
@@ -295,6 +304,9 @@ export default function ReadingSessionScreen() {
               <Text style={[styles.dotText, i <= step ? styles.dotTextOn : null]}>{i < step ? "✓" : i + 1}</Text>
             </View>
           ))}
+        </View>
+        <View style={styles.toggleRow}>
+          <TimerToggle on={timerOn} onChange={setTimerOn} />
         </View>
       </View>
       <InteractiveReadingTask
@@ -318,6 +330,8 @@ const styles = StyleSheet.create({
   retryText: { color: "#FFCC00", fontWeight: "800" },
   topBar: {
     flexDirection: "row",
+    flexWrap: "wrap",
+    rowGap: 8,
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 14,
@@ -331,6 +345,7 @@ const styles = StyleSheet.create({
   clockUrgent: { color: "#DC2626" },
   clockLabel: { fontSize: 13, fontWeight: "700", color: "#64748b", flexShrink: 1 },
   dots: { flexDirection: "row", gap: 4 },
+  toggleRow: { width: "100%" },
   dot: {
     width: 22,
     height: 22,
