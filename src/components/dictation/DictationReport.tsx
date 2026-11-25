@@ -16,6 +16,12 @@ import {
   type CharDisplaySegment,
   type RedeemSlot,
 } from "@/lib/dictation-diff";
+import {
+  classifyDictationMistakes,
+  groupDictationMistakes,
+  type DictationMistake,
+} from "@/lib/dictation-mistakes";
+import { DictationHabitsPanel } from "@/components/dictation/DictationHabitsPanel";
 import type { DictationDifficulty, DictationRoundNum } from "@/types/dictation";
 
 /** One item in the "what you typed" comparison line. */
@@ -122,6 +128,25 @@ function CharLine({ segments }: { segments: CharDisplaySegment[] }) {
         );
       })}
     </p>
+  );
+}
+
+/** "reviewed → review" — what the sentence had vs what was typed. */
+function MistakePair({ mistake }: { mistake: DictationMistake }) {
+  return (
+    <span className="mr-3 inline-block">
+      {mistake.expected ? (
+        <span className="font-semibold text-emerald-700">{mistake.expected}</span>
+      ) : (
+        <span className="text-slate-400">(ไม่มี)</span>
+      )}
+      <span className="mx-1 text-slate-400">→</span>
+      {mistake.typed ? (
+        <span className="text-rose-600 line-through decoration-rose-300">{mistake.typed}</span>
+      ) : (
+        <span className="text-rose-500">(ไม่ได้พิมพ์)</span>
+      )}
+    </span>
   );
 }
 
@@ -244,6 +269,13 @@ export function DictationReport({
   const missed = words.filter((w) => !w.ok);
   const correctWords = words.length - missed.length;
 
+  const mistakeGroups = useMemo(
+    () => groupDictationMistakes(classifyDictationMistakes(expected, userText)),
+    [expected, userText],
+  );
+  const mistakeCount = mistakeGroups.reduce((n, g) => n + g.items.length, 0);
+  const topHabit = mistakeGroups.find((g) => g.info.habit);
+
   const showRedeem = inputCount > 0 && !redeemDismissed;
 
   const setFixAt = (inputIdx: number, v: string) => {
@@ -361,42 +393,56 @@ export function DictationReport({
           </p>
         </div>
 
-        {/* misses list */}
-        {missed.length > 0 ? (
+        {/* what kind of mistakes — grouped so a learner sees the pattern, not just red words */}
+        {mistakeGroups.length > 0 ? (
           <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200">
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-500">
-              🎯 จุดที่พลาด ({missed.length})
+            <p className="mb-3 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+              🔎 พลาดแบบไหนบ้าง ({mistakeCount} จุด)
             </p>
-            <ul className="space-y-1.5 text-sm">
-              {missed.slice(0, 6).map((w, idx) => {
+            <ul className="space-y-3">
+              {mistakeGroups.map((g, idx) => {
                 const stagger = staggerIn(idx);
+                const showTip = g.info.habit && idx < 2;
                 return (
-                  <li key={idx} className={`flex gap-2 ${stagger.className}`} style={stagger.style}>
-                    <span className="font-bold text-rose-500">✗</span>
-                    <span>
-                      {w.word === "," ? (
-                        <strong>เครื่องหมายจุลภาค “,” (comma) ที่ขาดไป</strong>
-                      ) : (
-                        <strong>{w.word}</strong>
-                      )}
-                    </span>
+                  <li key={g.category} className={stagger.className} style={stagger.style}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                          g.info.habit ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {g.info.labelTh} ×{g.items.length}
+                      </span>
+                      <span className="text-sm text-slate-700 [overflow-wrap:anywhere]">
+                        {g.items.slice(0, 4).map((m, i) => (
+                          <MistakePair key={i} mistake={m} />
+                        ))}
+                        {g.items.length > 4 ? (
+                          <span className="text-xs text-slate-400"> …อีก {g.items.length - 4}</span>
+                        ) : null}
+                      </span>
+                    </div>
+                    {showTip ? <p className="mt-1 text-xs leading-5 text-slate-500">💡 {g.info.tipTh}</p> : null}
                   </li>
                 );
               })}
-              {missed.length > 6 ? (
-                <li className="text-xs text-slate-400">…และอีก {missed.length - 6} คำ</li>
-              ) : null}
             </ul>
           </div>
         ) : null}
 
+        <DictationHabitsPanel />
+
         <CoachBubble>
           {missed.length === 0 ? (
             <>เป๊ะเลย! คุณพิมพ์ตรงกับที่ได้ยินทุกคำ ลองด่านที่ยากขึ้นเพื่อฝึกต่อได้เลย 🎉</>
+          ) : topHabit ? (
+            <>
+              {missed.length <= 3 ? `ใกล้ครบแล้ว พลาดแค่ ${missed.length} คำ` : "ไม่เป็นไรเลย ค่อย ๆ เก็บทีละจุด"} —
+              ข้อนี้จุดที่ควรแก้ก่อนคือ <strong>{topHabit.info.labelTh}</strong> ลองฟังซ้ำแล้วเทียบกับจุดที่ไฮไลต์ด้านบนดูนะ
+            </>
           ) : missed.length <= 3 ? (
             <>
-              ใกล้ครบแล้ว พลาดแค่ {missed.length} คำ — ระวัง <strong>-ed ท้ายคำ</strong> และ{" "}
-              <strong>comma</strong> 2 จุดนี้ทำคะแนนหลุดบ่อยสุด ลองฟังซ้ำแล้วเทียบกับคำที่ไฮไลต์สีแดงด้านบนดูนะ
+              ใกล้ครบแล้ว พลาดแค่ {missed.length} คำ — ลองฟังซ้ำแล้วเทียบกับคำที่ไฮไลต์สีแดงด้านบนดูนะ
             </>
           ) : (
             <>

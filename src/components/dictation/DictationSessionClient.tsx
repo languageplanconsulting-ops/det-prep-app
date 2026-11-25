@@ -217,6 +217,7 @@ export function DictationSessionClient({
       setNumber,
       attainedScore: score,
       maxScore,
+      answer: { typed: userText, expected: item.transcript },
     });
     setPhase("report");
     setReportKey((k) => k + 1);

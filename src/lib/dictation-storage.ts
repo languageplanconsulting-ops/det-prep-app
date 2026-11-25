@@ -451,14 +451,28 @@ export function getDictationProgress(
   return readDictationProgressMap()[progressKey(round, difficulty, setNumber)] ?? null;
 }
 
+/**
+ * Resolves once the latest attempt has reached the server, so the report can
+ * fetch the learner's mistake habits without missing the answer just sent.
+ */
+let lastDictationAttemptSync: Promise<void> = Promise.resolve();
+export function waitForDictationAttemptSync(): Promise<void> {
+  return lastDictationAttemptSync;
+}
+
 export function saveDictationAttempt(args: {
   round: DictationRoundNum;
   difficulty: DictationDifficulty;
   setNumber: number;
   attainedScore: number;
   maxScore: number;
+  /**
+   * First-try answer + reference, for the mistake-habit detector. Omitted for
+   * the "fix each mistake" resubmit — that text is a correction, not a habit.
+   */
+  answer?: { typed: string; expected: string };
 }): DictationProgressRecord {
-  const { round, difficulty, setNumber, attainedScore, maxScore } = args;
+  const { round, difficulty, setNumber, attainedScore, maxScore, answer } = args;
   const m = readDictationProgressMap();
   const k = progressKey(round, difficulty, setNumber);
   const prev = m[k];
@@ -481,11 +495,12 @@ export function saveDictationAttempt(args: {
     console.warn("[dictation] could not persist progress locally:", err);
   }
   emitDictationUpdate();
-  void postPracticeAttempt({
+  lastDictationAttemptSync = postPracticeAttempt({
     taskType: "dictation",
     scorePct: maxScore > 0 ? (attainedScore / maxScore) * 100 : 0,
     detail: {
       contentKey: buildContentKey("dictation", difficulty, round, setNumber),
+      ...(answer ? { typed: answer.typed.slice(0, 600), expected: answer.expected.slice(0, 600) } : {}),
     },
   });
   return next;

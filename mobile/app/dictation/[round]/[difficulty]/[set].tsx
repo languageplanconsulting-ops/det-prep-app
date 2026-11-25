@@ -11,6 +11,7 @@ import {
 import { LuxuryPressable } from "../../../../components/LuxuryPressable";
 import { useScoreReveal } from "../../../../hooks/useScoreReveal";
 import { ListenCard } from "../../../../components/ListenCard";
+import { DictationHabitsCard, DictationMistakeGroups } from "../../../../components/DictationMistakes";
 import { API_BASE_URL } from "../../../../lib/config";
 import { fetchDictationItem, finishStudySession, startStudySession, postPracticeAttempt } from "../../../../lib/api";
 import { buildContentKey } from "../../../../lib/practice-progress";
@@ -43,6 +44,7 @@ export default function DictationSessionScreen() {
   const [phase, setPhase] = useState<"practice" | "report">("practice");
   const [segments, setSegments] = useState<CharDisplaySegment[]>([]);
   const [score, setScore] = useState(0);
+  const [attemptSynced, setAttemptSynced] = useState<Promise<void> | undefined>(undefined);
   const startedAt = useRef(Date.now());
   const sessionIdRef = useRef<string | null>(null);
 
@@ -90,14 +92,19 @@ export default function DictationSessionScreen() {
     setScore(attained);
     setPhase("report");
 
-    // Same shape the website writes, so this score shows on web too.
-    void postPracticeAttempt({
+    // Same shape the website writes, so this score shows on web too. The
+    // habits card waits for it so the answer just sent is counted.
+    const synced = postPracticeAttempt({
       taskType: "dictation",
       scorePct: maxScore > 0 ? (attained / maxScore) * 100 : 0,
       detail: {
         contentKey: buildContentKey("dictation", diff, roundNum, setNumber),
+        // For the mistake-habit detector (same fields the website sends).
+        typed: userText.slice(0, 600),
+        expected: item.transcript.slice(0, 600),
       },
     });
+    setAttemptSynced(synced);
     const duration = Math.max(1, Math.floor((Date.now() - startedAt.current) / 1000));
     try {
       await finishStudySession({
@@ -155,6 +162,8 @@ export default function DictationSessionScreen() {
         </View>
         <Text style={styles.answerLabel}>{t("เฉลย", "Answer")}</Text>
         <Text style={styles.transcript}>{item.transcript}</Text>
+        <DictationMistakeGroups expected={item.transcript} typed={userText} />
+        <DictationHabitsCard after={attemptSynced} />
         <LuxuryPressable style={styles.btn} onPress={() => setPhase("practice")}>
           <Text style={styles.btnText}>{t("ทำอีกครั้ง", "Try again")}</Text>
         </LuxuryPressable>

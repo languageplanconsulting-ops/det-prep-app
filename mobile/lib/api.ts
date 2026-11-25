@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "./config";
+import type { DictationHabit } from "./dictation-mistakes";
 import { getAdminToken, setAdminToken, clearAdminToken } from "./admin-unlock";
 import { getSupabase } from "./supabase";
 import type {
@@ -379,6 +380,23 @@ export async function postPracticeAttempt(input: {
     });
   } catch {
     /* best-effort */
+  }
+}
+
+export type DictationHabitsResult = {
+  window: number;
+  answersAnalysed: number;
+  habits: DictationHabit[];
+};
+
+/** The learner's top recurring dictation mistakes (practice + mock). Null on failure. */
+export async function fetchDictationHabits(): Promise<DictationHabitsResult | null> {
+  try {
+    const res = await apiFetch(`${API_BASE_URL}/api/dictation/habits`, { headers: await authHeaders() });
+    if (!res.ok) return null;
+    return (await res.json()) as DictationHabitsResult;
+  } catch {
+    return null;
   }
 }
 
