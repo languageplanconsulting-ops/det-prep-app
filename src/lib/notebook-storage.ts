@@ -4,7 +4,12 @@ import {
   deleteNotebookEntryOnServer,
   syncNotebookEntryToServer,
 } from "@/lib/notebook-server-sync";
-import type { NotebookCustomCategory, NotebookEntry, RubricHighlightNotebookCard } from "@/types/writing";
+import type {
+  NotebookCustomCategory,
+  NotebookEntry,
+  NotebookWordInfo,
+  RubricHighlightNotebookCard,
+} from "@/types/writing";
 
 export { backfillNotebookEntriesToServer };
 
@@ -18,6 +23,8 @@ export const NOTEBOOK_BUILTIN = {
   grammar: "grammar",
   vocabulary: "vocabulary",
   productionFeedback: "production-feedback",
+  /** Words missed in Listen & Type, saved automatically ("คำศัพท์ที่ต้องรู้"). Always also in `vocabulary`. */
+  targetVocab: "target-vocab",
 } as const;
 
 export const NOTEBOOK_BUILTIN_LABELS: Record<string, string> = {
@@ -25,6 +32,7 @@ export const NOTEBOOK_BUILTIN_LABELS: Record<string, string> = {
   [NOTEBOOK_BUILTIN.grammar]: "Grammar",
   [NOTEBOOK_BUILTIN.vocabulary]: "Vocabulary",
   [NOTEBOOK_BUILTIN.productionFeedback]: "Production feedback",
+  [NOTEBOOK_BUILTIN.targetVocab]: "Words to know",
 };
 
 const PREMADE_CONTENT = [
@@ -134,7 +142,9 @@ function migrateEntry(raw: unknown): NotebookEntry | null {
                     ? "dialogue-summary"
                     : rawSource === "campus-vocab"
                       ? "campus-vocab"
-                      : "writing-read-and-write";
+                      : rawSource === "dictation"
+                        ? "dictation"
+                        : "writing-read-and-write";
 
   return {
     id: String(o.id),
@@ -150,10 +160,26 @@ function migrateEntry(raw: unknown): NotebookEntry | null {
     excerpt: o.excerpt != null ? String(o.excerpt) : undefined,
     attemptId: o.attemptId != null ? String(o.attemptId) : undefined,
     createdAt: String(o.createdAt),
+    updatedAt: typeof (o as Record<string, unknown>).updatedAt === "string" ? String((o as Record<string, unknown>).updatedAt) : undefined,
     rubricHighlightCard:
       parseRubricHighlightCard((o as Record<string, unknown>).rubricHighlightCard) ??
       parseRubricHighlightCard((o as Record<string, unknown>).speakingHighlightCard),
     mastered: (o as Record<string, unknown>).mastered === true,
+    wordInfo: parseWordInfo((o as Record<string, unknown>).wordInfo),
+  };
+}
+
+function parseWordInfo(raw: unknown): NotebookWordInfo | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const o = raw as Record<string, unknown>;
+  const cefr = o.cefr;
+  if (cefr !== "A2" && cefr !== "B1" && cefr !== "B2" && cefr !== "C1" && cefr !== "C2") return undefined;
+  return {
+    cefr,
+    score: Number(o.score ?? 0),
+    missCount: Math.max(1, Number(o.missCount ?? 1)),
+    heardAs: typeof o.heardAs === "string" ? o.heardAs : "",
+    lastOkDay: typeof o.lastOkDay === "string" ? o.lastOkDay : undefined,
   };
 }
 
@@ -213,8 +239,10 @@ function mergeNotebookEntries(
       byId.set(entry.id, entry);
       continue;
     }
-    const prevAt = Date.parse(prev.createdAt);
-    const nextAt = Date.parse(entry.createdAt);
+    // A change made elsewhere (the app's daily review, another browser) carries a newer
+    // updatedAt even though createdAt is unchanged.
+    const prevAt = Date.parse(prev.updatedAt ?? prev.createdAt);
+    const nextAt = Date.parse(entry.updatedAt ?? entry.createdAt);
     if (!Number.isNaN(nextAt) && (Number.isNaN(prevAt) || nextAt >= prevAt)) {
       byId.set(entry.id, entry);
     }
@@ -350,13 +378,13 @@ export async function addNotebookEntry(
 export function updateNotebookEntry(
   id: string,
   patch: Partial<
-    Pick<NotebookEntry, "categoryIds" | "userNote" | "fullBodyEn" | "fullBodyTh" | "mastered">
+    Pick<NotebookEntry, "categoryIds" | "userNote" | "fullBodyEn" | "fullBodyTh" | "mastered" | "wordInfo">
   >,
 ): void {
   const list = loadNotebook();
   const i = list.findIndex((e) => e.id === id);
   if (i === -1) return;
-  const next = { ...list[i], ...patch };
+  const next = { ...list[i], ...patch, updatedAt: new Date().toISOString() };
   if (patch.categoryIds) {
     next.categoryIds = normalizeCategoryIds(patch.categoryIds);
   }
@@ -370,9 +398,50 @@ export function deleteNotebookEntry(id: string): void {
   deleteNotebookEntryOnServer(id);
 }
 
+function localDay(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * A first-try correct review of a word. Ordinary vocabulary is mastered at once (as before);
+ * a word saved from Listen & Type needs a correct answer on two different days, so one
+ * lucky guess doesn't retire it. Returns the updated entry, or null if it isn't in the notebook.
+ */
+export function recordVocabReviewCorrect(id: string): NotebookEntry | null {
+  const entry = loadNotebook().find((e) => e.id === id);
+  if (!entry) return null;
+  if (!entry.wordInfo) {
+    updateNotebookEntry(id, { mastered: true });
+    return { ...entry, mastered: true };
+  }
+  const today = localDay();
+  if (entry.wordInfo.lastOkDay && entry.wordInfo.lastOkDay !== today) {
+    updateNotebookEntry(id, { mastered: true });
+    return { ...entry, mastered: true };
+  }
+  const wordInfo = { ...entry.wordInfo, lastOkDay: today };
+  updateNotebookEntry(id, { wordInfo });
+  return { ...entry, wordInfo };
+}
+
 /** One-time rewrite after migration (optional compact). */
 export function persistMigratedNotebook(): void {
   saveNotebook(loadNotebook());
+}
+
+/**
+ * Merge entries the server already saved (or that only belong in this browser, for a
+ * signed-out learner) into the local notebook — no server call. Newer `createdAt` wins.
+ */
+export function mergeNotebookEntriesLocal(entries: NotebookEntry[]): void {
+  if (typeof window === "undefined" || entries.length === 0) return;
+  const incoming = entries.map(migrateEntry).filter((e): e is NotebookEntry => e !== null);
+  const merged = mergeNotebookEntries(loadNotebook(), incoming);
+  try {
+    saveNotebook(merged);
+  } catch {
+    notebookMemoryCache = merged;
+  }
 }
 
 export async function hydrateNotebookFromServer(): Promise<NotebookEntry[]> {

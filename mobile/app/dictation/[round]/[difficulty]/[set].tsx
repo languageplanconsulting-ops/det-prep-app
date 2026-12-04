@@ -11,7 +11,11 @@ import {
 import { LuxuryPressable } from "../../../../components/LuxuryPressable";
 import { useScoreReveal } from "../../../../hooks/useScoreReveal";
 import { ListenCard } from "../../../../components/ListenCard";
-import { DictationHabitsCard, DictationMistakeGroups } from "../../../../components/DictationMistakes";
+import {
+  DictationHabitsCard,
+  DictationMistakeGroups,
+  DictationVocabCard,
+} from "../../../../components/DictationMistakes";
 import { API_BASE_URL } from "../../../../lib/config";
 import { fetchDictationItem, finishStudySession, startStudySession, postPracticeAttempt } from "../../../../lib/api";
 import { buildContentKey } from "../../../../lib/practice-progress";
@@ -163,6 +167,7 @@ export default function DictationSessionScreen() {
         <Text style={styles.answerLabel}>{t("เฉลย", "Answer")}</Text>
         <Text style={styles.transcript}>{item.transcript}</Text>
         <DictationMistakeGroups expected={item.transcript} typed={userText} />
+        <DictationVocabCard expected={item.transcript} typed={userText} />
         <DictationHabitsCard after={attemptSynced} />
         <LuxuryPressable style={styles.btn} onPress={() => setPhase("practice")}>
           <Text style={styles.btnText}>{t("ทำอีกครั้ง", "Try again")}</Text>

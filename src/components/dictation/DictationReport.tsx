@@ -22,6 +22,7 @@ import {
   type DictationMistake,
 } from "@/lib/dictation-mistakes";
 import { DictationHabitsPanel } from "@/components/dictation/DictationHabitsPanel";
+import { DictationVocabCard } from "@/components/dictation/DictationVocabCard";
 import type { DictationDifficulty, DictationRoundNum } from "@/types/dictation";
 
 /** One item in the "what you typed" comparison line. */
@@ -228,6 +229,7 @@ export function DictationReport({
   onPracticeAgain,
   onFixSubmit,
   inRunner = false,
+  firstTry = true,
 }: {
   expected: string;
   userText: string;
@@ -240,6 +242,8 @@ export function DictationReport({
   /** True when embedded in a daily/timed runner — hide the report's own
    * "next set" link so only the runner's "ต่อไป" bar advances the queue. */
   inRunner?: boolean;
+  /** False after a corrected resubmit — its missed words were already saved from the first try. */
+  firstTry?: boolean;
 }) {
   const { isAdmin, previewEligible } = useEffectiveTier();
   const soft = true;
@@ -429,6 +433,8 @@ export function DictationReport({
             </ul>
           </div>
         ) : null}
+
+        <DictationVocabCard expected={expected} typed={userText} save={firstTry} />
 
         <DictationHabitsPanel />
 

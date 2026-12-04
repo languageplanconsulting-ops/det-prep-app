@@ -17,8 +17,12 @@ import {
   loadNotebook,
   NOTEBOOK_BUILTIN,
   NOTEBOOK_BUILTIN_LABELS,
+  recordVocabReviewCorrect,
   updateNotebookEntry,
 } from "@/lib/notebook-storage";
+import { useTargetScore } from "@/hooks/useTargetScore";
+import { browserSpeak } from "@/lib/browser-tts";
+import { isNeededForTarget, targetVocabDeck } from "@/lib/dictation-vocab";
 import type { NotebookCustomCategory, NotebookEntry } from "@/types/writing";
 
 /**
@@ -41,6 +45,7 @@ const SOURCE_TAG: Record<NotebookEntry["source"], string> = {
   "interactive-speaking": "interactive-speak",
   "mini-study-lesson": "mini-study",
   "campus-vocab": "campus-vocab",
+  dictation: "listen-type",
 };
 
 type EntryType = "production" | "grammar" | "vocabulary" | "note";
@@ -90,9 +95,13 @@ export function NotebookListV2() {
   });
   const [reviewMode, setReviewMode] = useState<"closed" | "choice" | "flip" | "match" | "quiz">("closed");
   const [portalReady, setPortalReady] = useState(false);
+  const target = useTargetScore();
 
   useEffect(() => {
     setPortalReady(true);
+    // /notebook?tab=target-vocab — the dictation report links straight to the words-to-know area.
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab) setActiveTab(tab);
   }, []);
 
   // Lock background scroll while any review overlay is open — otherwise a
@@ -161,6 +170,9 @@ export function NotebookListV2() {
         e.categoryIds.includes(NOTEBOOK_BUILTIN.productionFeedback),
       ).length,
       mastered: entries.filter((e) => e.mastered).length,
+      targetVocab: entries.filter(
+        (e) => e.categoryIds.includes(NOTEBOOK_BUILTIN.targetVocab) && !e.mastered,
+      ).length,
     }),
     [entries],
   );
@@ -168,6 +180,9 @@ export function NotebookListV2() {
   const chips = useMemo(() => {
     const base: { id: string; label: string }[] = [
       { id: NOTEBOOK_BUILTIN.all, label: `ทั้งหมด · ${entries.length}` },
+      ...(counts.targetVocab > 0 || activeTab === NOTEBOOK_BUILTIN.targetVocab
+        ? [{ id: NOTEBOOK_BUILTIN.targetVocab, label: `🎯 คำศัพท์ที่ต้องรู้ · ${counts.targetVocab}` }]
+        : []),
       { id: NOTEBOOK_BUILTIN.vocabulary, label: `📚 คำศัพท์ · ${counts.vocabulary}` },
       { id: NOTEBOOK_BUILTIN.grammar, label: `✍️ ไวยากรณ์ · ${counts.grammar}` },
       { id: NOTEBOOK_BUILTIN.productionFeedback, label: `📊 รายงาน · ${counts.production}` },
@@ -180,29 +195,40 @@ export function NotebookListV2() {
       label: `${c.name} · ${entries.filter((e) => e.categoryIds.includes(c.id)).length}`,
     }));
     return [...base, ...custom];
-  }, [entries, categories, counts]);
+  }, [entries, categories, counts, activeTab]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    if (activeTab === NOTEBOOK_BUILTIN.targetVocab) {
+      // most urgent first — not newest first like the other tabs
+      return targetVocabDeck(entries, target).filter((e) => !q || haystack(e).includes(q));
+    }
     return entries
       .filter((e) => {
         if (activeTab === MASTERED_TAB) return !!e.mastered;
         if (activeTab === NOTEBOOK_BUILTIN.all) return true;
-        if (activeTab === NOTEBOOK_BUILTIN.vocabulary) {
+        if (activeTab === NOTEBOOK_BUILTIN.vocabulary || activeTab === NOTEBOOK_BUILTIN.targetVocab) {
           return e.categoryIds.includes(activeTab) && !e.mastered;
         }
         return e.categoryIds.includes(activeTab);
       })
       .filter((e) => !q || haystack(e).includes(q))
       .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-  }, [entries, activeTab, search]);
+  }, [entries, activeTab, search, target]);
 
+  // On the words-to-know tab, review only those words (most urgent first).
   const reviewDeck = useMemo(
     () =>
-      entries.filter(
-        (e) => e.categoryIds.includes(NOTEBOOK_BUILTIN.vocabulary) && !e.mastered,
-      ),
-    [entries],
+      activeTab === NOTEBOOK_BUILTIN.targetVocab
+        ? targetVocabDeck(entries, target)
+        : entries.filter(
+            (e) => e.categoryIds.includes(NOTEBOOK_BUILTIN.vocabulary) && !e.mastered,
+          ),
+    [entries, activeTab, target],
+  );
+  const targetVocabNeeded = useMemo(
+    () => targetVocabDeck(entries, target).filter((e) => isNeededForTarget(e, target)).length,
+    [entries, target],
   );
 
   const saveNote = (id: string) => {
@@ -216,6 +242,11 @@ export function NotebookListV2() {
     if (!window.confirm("ลบโน้ตนี้ออกจาก Notebook?")) return;
     deleteNotebookEntry(id);
     reload();
+  };
+
+  const reviewCorrect = (id: string) => {
+    const next = recordVocabReviewCorrect(id);
+    if (next) setEntries((prev) => prev.map((e) => (e.id === id ? next : e)));
   };
 
   const setMastered = (id: string, mastered: boolean) => {
@@ -344,6 +375,23 @@ export function NotebookListV2() {
         )}
       </div>
 
+      {activeTab === NOTEBOOK_BUILTIN.targetVocab ? (
+        <div className="mt-5 rounded-2xl bg-gradient-to-br from-emerald-50 to-sky-50 p-5 ring-1 ring-emerald-100">
+          <p className="text-base font-bold text-slate-900">
+            🎯 คำศัพท์ที่ต้องรู้{target ? ` สำหรับเป้า ${target} คะแนน` : ""}
+          </p>
+          <p className="mt-1 text-[13px] leading-6 text-slate-600">
+            คำที่คุณฟังไม่ออกหรือพิมพ์เป็นคำอื่นใน Listen &amp; Type ระบบเก็บให้อัตโนมัติ พร้อมความหมายและระดับคำ
+            {target
+              ? ` · ${targetVocabNeeded} คำเป็นระดับที่คนได้ ${target} ควรรู้ (เรียงไว้ก่อน)`
+              : " · ตั้งเป้าคะแนนตอนเริ่ม Mock แล้วระบบจะบอกว่าคำไหนจำเป็นสำหรับเป้าคุณ"}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            ตอบถูกในแบบทดสอบประจำวัน 2 วัน คำนั้นจะย้ายไปที่ &ldquo;จำได้แล้ว&rdquo;
+          </p>
+        </div>
+      ) : null}
+
       {/* Cards */}
       {filtered.length === 0 ? (
         <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
@@ -379,12 +427,48 @@ export function NotebookListV2() {
                   />
                 ) : (
                   <>
-                    {e.titleEn ? <p className="text-xl font-bold text-slate-900">{e.titleEn}</p> : null}
+                    {e.titleEn ? (
+                      <p className="flex items-center gap-2 text-xl font-bold text-slate-900">
+                        {e.titleEn}
+                        {e.wordInfo ? (
+                          <button
+                            type="button"
+                            onClick={() => browserSpeak(e.titleEn, { rate: 0.85 })}
+                            aria-label={`ฟังเสียงคำว่า ${e.titleEn}`}
+                            className="text-base"
+                          >
+                            🔊
+                          </button>
+                        ) : null}
+                      </p>
+                    ) : null}
                     {e.titleTh ? <p className="mt-0.5 text-sm text-slate-600">{e.titleTh}</p> : null}
-                    {e.bodyEn ? (
+                    {e.wordInfo ? (
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span
+                          className={`rounded-full px-2 py-0.5 font-bold ${
+                            target != null && isNeededForTarget(e, target)
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {e.wordInfo.cefr} · ควรรู้สำหรับ {e.wordInfo.score}+
+                          {target != null && isNeededForTarget(e, target) ? " · ต้องรู้สำหรับเป้าคุณ" : ""}
+                        </span>
+                        {e.wordInfo.missCount > 1 ? (
+                          <span className="rounded-full bg-rose-50 px-2 py-0.5 font-bold text-rose-700">
+                            พลาด {e.wordInfo.missCount} ครั้ง
+                          </span>
+                        ) : null}
+                        {e.wordInfo.heardAs ? (
+                          <span className="text-slate-500">เคยพิมพ์เป็น &ldquo;{e.wordInfo.heardAs}&rdquo;</span>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {e.bodyEn && !e.wordInfo ? (
                       <p className="mt-2 text-[13px] leading-6 text-slate-700">{e.bodyEn}</p>
                     ) : null}
-                    {e.bodyTh ? (
+                    {e.bodyTh && !e.wordInfo ? (
                       <p className="mt-1 text-[13px] leading-6 text-slate-500">{e.bodyTh}</p>
                     ) : null}
                     {e.excerpt ? (
@@ -538,7 +622,7 @@ export function NotebookListV2() {
       {reviewMode === "match" ? (
         <NotebookMatchingGame
           deck={deck}
-          onMastered={(id) => setMastered(id, true)}
+          onMastered={reviewCorrect}
           onClose={() => setReviewMode("closed")}
         />
       ) : null}
@@ -547,7 +631,7 @@ export function NotebookListV2() {
       {reviewMode === "quiz" ? (
         <NotebookVocabQuiz
           deck={deck}
-          onMastered={(id) => setMastered(id, true)}
+          onMastered={reviewCorrect}
           onClose={() => setReviewMode("closed")}
         />
       ) : null}

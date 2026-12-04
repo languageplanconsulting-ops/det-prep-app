@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CelebrateMascot } from "@/components/ui/CelebrateMascot";
 import { CoachBubble } from "@/components/ui/CoachBubble";
+import { browserSpeak } from "@/lib/browser-tts";
 import { sfxCelebrate, sfxCorrect, sfxWrong } from "@/lib/exam-sfx";
 import type { NotebookEntry } from "@/types/writing";
 
@@ -43,10 +44,15 @@ function meaningOf(w: NotebookEntry): string {
 
 type Question = { word: NotebookEntry; choices: string[]; answer: string };
 
-function buildQuestions(deck: NotebookEntry[]): Question[] {
+function buildQuestions(
+  deck: NotebookEntry[],
+  maxQ: number,
+  keepOrder: boolean,
+  extraMeanings: string[],
+): Question[] {
   const usable = deck.filter((w) => w.titleEn?.trim() && meaningOf(w));
-  const picked = shuffle(usable).slice(0, MAX_Q);
-  const pool = Array.from(new Set(usable.map(meaningOf)));
+  const picked = (keepOrder ? usable : shuffle(usable)).slice(0, maxQ);
+  const pool = Array.from(new Set([...usable.map(meaningOf), ...extraMeanings.filter(Boolean)]));
   return picked.map((word) => {
     const answer = meaningOf(word);
     const distractors = shuffle(pool.filter((m) => m !== answer)).slice(0, 3);
@@ -64,13 +70,27 @@ export function NotebookVocabQuiz({
   deck,
   onMastered,
   onClose,
+  title = "🎯 ทายความหมายคำศัพท์",
+  maxQuestions = MAX_Q,
+  keepOrder = false,
+  extraMeanings = [],
+  speakWords = false,
 }: {
   deck: NotebookEntry[];
+  /** Called on a clean first-try correct answer. */
   onMastered: (id: string) => void;
   onClose: () => void;
+  title?: string;
+  maxQuestions?: number;
+  /** Ask the first `maxQuestions` words in deck order (the deck is already ranked) instead of random ones. */
+  keepOrder?: boolean;
+  /** More Thai meanings to draw wrong choices from, so a small deck still gets 4 choices. */
+  extraMeanings?: string[];
+  /** Read each word aloud (and show 🔊) — for words the learner missed by ear. */
+  speakWords?: boolean;
 }) {
   // Frozen for the session so a background entries refresh can't reshuffle mid-quiz.
-  const [questions] = useState(() => buildQuestions(deck));
+  const [questions] = useState(() => buildQuestions(deck, maxQuestions, keepOrder, extraMeanings));
   const [qIdx, setQIdx] = useState(0);
   const [wrongPicks, setWrongPicks] = useState<Set<string>>(new Set());
   const [correctPick, setCorrectPick] = useState<string | null>(null);
@@ -87,7 +107,11 @@ export function NotebookVocabQuiz({
 
   const total = questions.length;
   const q = questions[qIdx];
-  const usedAll = total < MAX_Q;
+  const usedAll = total < maxQuestions;
+
+  useEffect(() => {
+    if (speakWords && q && !finished) browserSpeak(q.word.titleEn, { rate: 0.85 });
+  }, [speakWords, q, finished]);
 
   const goNext = () => {
     setWrongPicks(new Set());
@@ -126,7 +150,7 @@ export function NotebookVocabQuiz({
       <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wide text-[#004AAD]">🎯 ทายความหมายคำศัพท์</p>
+            <p className="text-xs font-bold uppercase tracking-wide text-[#004AAD]">{title}</p>
             {!finished && total > 0 ? (
               <p className="mt-0.5 text-xs text-slate-500">
                 ข้อ {Math.min(qIdx + 1, total)}/{total} · ถูกแล้ว {score} ข้อ
@@ -177,6 +201,15 @@ export function NotebookVocabQuiz({
             <div className="rounded-2xl bg-gradient-to-br from-indigo-50 to-sky-50 p-6 text-center ring-1 ring-indigo-100">
               <p className="text-[11px] font-bold uppercase tracking-widest text-indigo-400">คำนี้แปลว่าอะไร?</p>
               <p className="mt-1 text-3xl font-black text-slate-900">{q.word.titleEn}</p>
+              {speakWords ? (
+                <button
+                  type="button"
+                  onClick={() => browserSpeak(q.word.titleEn, { rate: 0.85 })}
+                  className="mt-2 rounded-full bg-white px-3 py-1 text-xs font-bold text-indigo-600 ring-1 ring-indigo-100"
+                >
+                  🔊 ฟังอีกครั้ง
+                </button>
+              ) : null}
             </div>
 
             {encourage ? (

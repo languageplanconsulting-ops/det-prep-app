@@ -33,6 +33,7 @@ export function DictationSessionClient({
   const [phase, setPhase] = useState<"practice" | "report">("practice");
   const [userText, setUserText] = useState("");
   const [reportKey, setReportKey] = useState(0);
+  const [isFixResubmit, setIsFixResubmit] = useState(false);
   const [audioErr, setAudioErr] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
@@ -220,6 +221,7 @@ export function DictationSessionClient({
       answer: { typed: userText, expected: item.transcript },
     });
     setPhase("report");
+    setIsFixResubmit(false);
     setReportKey((k) => k + 1);
     onRunnerComplete?.(maxScore > 0 ? (score / maxScore) * 100 : 0, maxScore);
   };
@@ -233,6 +235,7 @@ export function DictationSessionClient({
       maxScore,
     });
     setUserText(merged);
+    setIsFixResubmit(true);
     setReportKey((k) => k + 1);
   };
 
@@ -280,6 +283,7 @@ export function DictationSessionClient({
           onPracticeAgain={practiceAgain}
           onFixSubmit={handleFixSubmit}
           inRunner={inRunner}
+          firstTry={!isFixResubmit}
         />
       </div>
     );

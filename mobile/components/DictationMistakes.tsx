@@ -1,7 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { fetchDictationHabits, type DictationHabitsResult } from "../lib/api";
+import {
+  fetchDictationHabits,
+  postDictationVocab,
+  type DictationHabitsResult,
+  type DictationVocabWord,
+} from "../lib/api";
 import {
   classifyDictationMistakes,
   groupDictationMistakes,
@@ -126,6 +131,50 @@ export function DictationHabitsCard({ after }: { after?: Promise<unknown> }) {
   );
 }
 
+/**
+ * "คำที่ควรรู้จากข้อนี้" — words the learner didn't catch, with a Thai meaning and the score
+ * they belong to. The server saves them to the notebook's words-to-know area (same as the
+ * website), which the daily review quiz draws from. Renders nothing until there are words.
+ */
+export function DictationVocabCard({ expected, typed }: { expected: string; typed: string }) {
+  const { t } = useI18n();
+  const [data, setData] = useState<{ words: DictationVocabWord[]; saved: boolean } | null>(null);
+  const sent = useRef(false);
+
+  useEffect(() => {
+    if (sent.current) return;
+    sent.current = true; // once per answer
+    void postDictationVocab(expected, typed).then(setData);
+  }, [expected, typed]);
+
+  if (!data || data.words.length === 0) return null;
+  return (
+    <View style={[styles.card, styles.vocabCard]}>
+      <Text style={[styles.cardTitle, styles.vocabTitle]}>{t("📚 คำที่ควรรู้จากข้อนี้", "📚 Words to learn from this one")}</Text>
+      {data.words.map((w) => (
+        <View key={w.word} style={styles.vocabRow}>
+          <Text style={styles.vocabWord}>
+            {w.word}
+            <Text style={styles.arrow}> = </Text>
+            <Text style={styles.vocabTh}>{w.th}</Text>
+          </Text>
+          <Text style={styles.muted}>
+            {t(`คำระดับ ${w.cefr} · ควรรู้ถ้าอยากได้ ${w.score}+`, `${w.cefr} word · needed for ${w.score}+`)}
+            {w.heardAs
+              ? t(` · คุณพิมพ์ว่า “${w.heardAs}”`, ` · you typed “${w.heardAs}”`)
+              : t(" · คุณไม่ได้พิมพ์คำนี้", " · you didn’t type it")}
+          </Text>
+        </View>
+      ))}
+      {data.saved ? (
+        <Text style={[styles.tip, styles.vocabSaved]}>
+          {t("✓ บันทึกลงสมุดคำศัพท์แล้ว ระบบจะชวนทบทวนทุกวัน", "✓ Saved to your notebook — you’ll review them daily")}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   card: {
     marginTop: 16,
@@ -158,4 +207,10 @@ const styles = StyleSheet.create({
   habit: { marginTop: 10 },
   habitTitle: { fontSize: 14, fontWeight: "800", color: "#111827" },
   habitCount: { fontWeight: "400", color: "#6B7280" },
+  vocabCard: { borderColor: "#A7F3D0" },
+  vocabTitle: { color: "#047857" },
+  vocabRow: { marginTop: 8 },
+  vocabWord: { fontSize: 16, fontWeight: "800", color: "#111827" },
+  vocabTh: { color: "#065F46", fontWeight: "700" },
+  vocabSaved: { color: "#047857" },
 });

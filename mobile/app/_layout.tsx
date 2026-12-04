@@ -57,6 +57,7 @@ function RootStack() {
             name="dictation/[round]/[difficulty]/[set]"
             options={{ ...luxuryScreen, title: t("ตามคำบอก", "Dictation") }}
           />
+          <Stack.Screen name="daily-vocab" options={{ ...luxuryScreen, title: t("ทบทวนคำศัพท์", "Word review") }} />
           <Stack.Screen name="fitb/index" options={{ ...luxuryScreen, title: t("เติมคำในช่องว่าง", "Fill in the blank") }} />
           <Stack.Screen
             name="fitb/[round]/[difficulty]/index"

@@ -287,7 +287,8 @@ export interface NotebookEntry {
     | "dialogue-summary"
     | "interactive-speaking"
     | "mini-study-lesson"
-    | "campus-vocab";
+    | "campus-vocab"
+    | "dictation";
   categoryIds: string[];
   titleEn: string;
   titleTh: string;
@@ -304,8 +305,24 @@ export interface NotebookEntry {
   excerpt?: string;
   attemptId?: string;
   createdAt: string;
+  /** Last change (review, mastered, note). The local/server merge keeps the newer of this or `createdAt`. */
+  updatedAt?: string;
   /** Read-then-speak / read-then-write: structured layout for a saved submission highlight. */
   rubricHighlightCard?: RubricHighlightNotebookCard;
   /** Vocabulary word the learner marked "I remember this by heart" — hidden from the active review deck, still browsable/restorable. */
   mastered?: boolean;
+  /** Words saved from a missed Listen & Type word: its level and the DET score it belongs to. */
+  wordInfo?: NotebookWordInfo;
+}
+
+export interface NotebookWordInfo {
+  cefr: "A2" | "B1" | "B2" | "C1" | "C2";
+  /** DET score the word belongs to (A2 80 · B1 110 · B2 130 · C1 140 · C2 155). */
+  score: number;
+  /** Times the learner missed it in Listen & Type. */
+  missCount: number;
+  /** What they typed instead the last time ("" when they skipped it). */
+  heardAs: string;
+  /** Local day (yyyy-mm-dd) of the last first-try correct review. A second correct day masters the word. */
+  lastOkDay?: string;
 }

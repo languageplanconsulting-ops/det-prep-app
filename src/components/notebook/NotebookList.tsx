@@ -134,6 +134,7 @@ function sourceHashtag(e: NotebookEntry): string {
     "interactive-speaking": "interactive-speaking",
     "mini-study-lesson": "mini-study",
     "campus-vocab": "campus-vocab",
+    dictation: "listen-type",
   };
   return m[e.source] ?? "note";
 }
@@ -252,6 +253,7 @@ function notebookSourceLabel(e: NotebookEntry): string {
     "interactive-speaking": "Interactive speaking",
     "mini-study-lesson": "Mini Study lesson",
     "campus-vocab": "Campus vocabulary",
+    dictation: "Listen & Type",
   };
   return m[e.source] ?? "Notebook";
 }

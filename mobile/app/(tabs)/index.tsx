@@ -6,6 +6,7 @@ import { LuxuryPressable } from "../../components/LuxuryPressable";
 import { useLuxuryRouter } from "../../hooks/useLuxuryRouter";
 import { useI18n } from "../../lib/i18n";
 import { FadeInItem } from "../../components/Motion";
+import { DailyVocabHomeCard } from "../../components/DailyVocabHomeCard";
 
 type Translate = ReturnType<typeof useI18n>["t"];
 type Row = { title: string; sub: string; href: Href };
@@ -70,6 +71,8 @@ export default function PracticeHubScreen() {
           )}
         </Text>
       </FadeInItem>
+
+      <DailyVocabHomeCard />
 
       <FadeInItem index={1} step={70}>
         <LuxuryPressable style={styles.dailyCard} sound="tap" scaleTo={0.97} onPress={() => push("/daily" as Href)}>

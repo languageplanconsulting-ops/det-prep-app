@@ -400,6 +400,82 @@ export async function fetchDictationHabits(): Promise<DictationHabitsResult | nu
   }
 }
 
+/** A word the learner missed in Listen & Type, with its Thai meaning (same shape as the website). */
+export type DictationVocabWord = {
+  word: string;
+  th: string;
+  cefr: "A2" | "B1" | "B2" | "C1" | "C2";
+  /** DET score the word belongs to (A2 80 · B1 110 · B2 130 · C1 140 · C2 155). */
+  score: number;
+  /** What the learner typed instead, or "" when they skipped it. */
+  heardAs: string;
+};
+
+/**
+ * Words this answer shows the learner doesn't know yet. The server also saves them to the
+ * learner's notebook ("คำศัพท์ที่ต้องรู้"), so call it once per first-try answer. Null on failure.
+ */
+export async function postDictationVocab(
+  expected: string,
+  typed: string,
+): Promise<{ words: DictationVocabWord[]; saved: boolean } | null> {
+  try {
+    const res = await apiFetch(`${API_BASE_URL}/api/dictation/vocab`, {
+      method: "POST",
+      headers: await authHeaders(),
+      body: JSON.stringify({ expected, typed }),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { words?: DictationVocabWord[]; saved?: boolean };
+    return { words: Array.isArray(body.words) ? body.words : [], saved: body.saved === true };
+  } catch {
+    return null;
+  }
+}
+
+/** One saved word in the daily review deck (server order: most urgent first). */
+export type DailyVocabWord = {
+  id: string;
+  word: string;
+  th: string;
+  cefr: string;
+  score: number;
+  missCount: number;
+  /** Local day of the last first-try correct review, or null. */
+  lastOkDay: string | null;
+};
+
+export type DailyVocabDeck = { target: number | null; words: DailyVocabWord[]; distractors: string[] };
+
+/** The learner's words-to-know still in review (same notebook as the website). Null on failure. */
+export async function fetchDailyVocab(): Promise<DailyVocabDeck | null> {
+  try {
+    const res = await apiFetch(`${API_BASE_URL}/api/dictation/vocab`, { headers: await authHeaders() });
+    if (!res.ok) return null;
+    return (await res.json()) as DailyVocabDeck;
+  } catch {
+    return null;
+  }
+}
+
+/** A first-try correct answer. Correct on two different days moves the word to "จำได้แล้ว". */
+export async function markDailyVocabCorrect(id: string, day: string): Promise<void> {
+  try {
+    await apiFetch(`${API_BASE_URL}/api/dictation/vocab`, {
+      method: "PATCH",
+      headers: await authHeaders(),
+      body: JSON.stringify({ id, day }),
+    });
+  } catch {
+    /* the next review just asks it again */
+  }
+}
+
+/** Local yyyy-mm-dd — the "day" of a review. */
+export function localDay(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 /** Every attempt of one task type for the signed-in user (web + app). Empty on failure. */
 export async function fetchPracticeAttempts(taskType: string): Promise<ServerPracticeAttempt[]> {
   try {

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { DictationIntroModal } from "@/components/dictation/DictationIntroModal";
 import { FillInBlankIntroModal } from "@/components/fitb/FillInBlankIntroModal";
 import { InteractiveSpeakingIntroModal } from "@/components/interactive-speaking/InteractiveSpeakingIntroModal";
+import { DailyVocabReview } from "@/components/notebook/DailyVocabReview";
 import { MiniDiagnosisPromptModal } from "@/components/practice/MiniDiagnosisPromptModal";
 import { PracticeHubV2 } from "@/components/practice/PracticeHubV2";
 import { PracticePageOverview } from "@/components/practice/PracticePageOverview";
@@ -251,6 +252,7 @@ export function PracticePageClient() {
   return (
     <>
       <MiniDiagnosisPromptModal />
+      <DailyVocabReview />
       <ReadingSkillsIntroModal
         open={readingIntroOpen}
         onOpenChange={setReadingIntroOpen}
