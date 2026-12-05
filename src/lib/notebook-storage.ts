@@ -180,6 +180,7 @@ function parseWordInfo(raw: unknown): NotebookWordInfo | undefined {
     missCount: Math.max(1, Number(o.missCount ?? 1)),
     heardAs: typeof o.heardAs === "string" ? o.heardAs : "",
     lastOkDay: typeof o.lastOkDay === "string" ? o.lastOkDay : undefined,
+    misspelling: typeof o.misspelling === "string" && o.misspelling ? o.misspelling : undefined,
   };
 }
 

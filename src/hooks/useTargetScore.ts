@@ -4,14 +4,28 @@ import { useEffect, useState } from "react";
 
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 
+/** Desired score picked on the Real Word level test — used when there's no Mock target yet. */
+export const DESIRED_SCORE_KEY = "ep-desired-score";
+
+function storedDesiredScore(): number | null {
+  try {
+    const n = Number(localStorage.getItem(DESIRED_SCORE_KEY) ?? 0);
+    return n > 0 ? Math.round(n) : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * The learner's target score — the one they set on their latest Mock — or null
- * (never set, signed out). Lighter than usePracticeHeroStats when that is all you need.
+ * The learner's target score — the one they set on their latest Mock, else the desired score
+ * they picked on the Real Word level test — or null. Lighter than usePracticeHeroStats when
+ * that is all you need.
  */
 export function useTargetScore(): number | null {
   const [target, setTarget] = useState<number | null>(null);
   useEffect(() => {
     let alive = true;
+    setTarget(storedDesiredScore());
     void (async () => {
       try {
         const supabase = getBrowserSupabase();

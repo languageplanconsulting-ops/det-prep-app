@@ -99,6 +99,10 @@ function RootStack() {
           />
           <Stack.Screen name="realword/index" options={{ ...luxuryScreen, title: t("คำจริง / คำลวง", "Real word") }} />
           <Stack.Screen
+            name="realword/level-test"
+            options={{ ...luxuryScreen, title: t("วัดระดับคำศัพท์", "Vocabulary level test") }}
+          />
+          <Stack.Screen
             name="realword/[round]/[difficulty]/index"
             options={{ ...luxuryScreen, title: t("ชุดคำจริง", "Real word sets") }}
           />

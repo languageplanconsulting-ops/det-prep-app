@@ -3,7 +3,6 @@ import { NextResponse } from "next/server";
 import { logApiUsageEvent } from "@/lib/api-usage-log";
 import { DICTATION_VOCAB } from "@/lib/dictation-vocab-data";
 import {
-  dictationVocabEntryId,
   isVocabCefr,
   MAX_VOCAB_PER_ANSWER,
   missedVocabWords,
@@ -14,6 +13,8 @@ import {
 import { HEAVY_GEMINI_FALLBACK_MODEL } from "@/lib/gemini-text-models";
 import { readGeminiUsageFromResponse } from "@/lib/gemini-usage-metadata";
 import { getRequestAuthUser } from "@/lib/supabase-request-client";
+import { VOCAB_MISSPELLING } from "@/lib/vocab-misspellings-data";
+import { saveWordsToKnow } from "@/lib/vocab-notebook-server";
 
 export const dynamic = "force-dynamic";
 
@@ -79,11 +80,6 @@ async function glossUnknownWords(
   }
 }
 
-type SavedPayload = {
-  userNote?: string;
-  wordInfo?: { missCount?: number };
-};
-
 /**
  * Listen & Type → the words the learner most likely doesn't know, with a Thai meaning and
  * the DET score each belongs to. Signed-in learners get them saved to their notebook
@@ -118,57 +114,11 @@ export async function POST(req: Request) {
   // the sort is stable, so equal levels keep the misheard-before-skipped order.
   const words = known.sort((a, b) => b.score - a.score).slice(0, MAX_VOCAB_PER_ANSWER);
 
-  // Earlier saves of the same words (keeps the learner's own note and the miss count).
-  const ids = words.map((w) => dictationVocabEntryId(w.word));
-  const prevById = new Map<string, SavedPayload>();
-  if (user && ids.length > 0) {
-    const { data: existing } = await supabase
-      .from("notebook_sync")
-      .select("client_entry_id,payload")
-      .eq("user_id", user.id)
-      .in("client_entry_id", ids);
-    for (const r of (existing ?? []) as { client_entry_id: string; payload: unknown }[]) {
-      prevById.set(r.client_entry_id, (r.payload ?? {}) as SavedPayload);
-    }
-  }
-
-  const now = new Date().toISOString();
-  const entries = words.map((w) => {
-    const id = dictationVocabEntryId(w.word);
-    const prev = prevById.get(id);
-    return {
-      id,
-      source: "dictation" as const,
-      categoryIds: ["all", "vocabulary", "target-vocab"],
-      titleEn: w.word,
-      titleTh: w.th,
-      bodyEn: `${w.cefr} word · needed for ${w.score}+`,
-      bodyTh: `คำระดับ ${w.cefr} — ควรรู้ถ้าอยากได้ ${w.score} ขึ้นไป`,
-      excerpt: expected,
-      userNote: prev?.userNote ?? "",
-      // Missing it again brings the word back into review; the newer time wins the
-      // notebook's local/server merge.
-      mastered: false,
-      createdAt: now,
-      updatedAt: now,
-      wordInfo: {
-        cefr: w.cefr,
-        score: w.score,
-        missCount: (prev?.wordInfo?.missCount ?? 0) + 1,
-        heardAs: w.heardAs,
-      },
-    };
-  });
-
-  let saved = false;
-  if (user && entries.length > 0) {
-    const { error } = await supabase.from("notebook_sync").upsert(
-      entries.map((payload) => ({ user_id: user.id, client_entry_id: payload.id, updated_at: now, payload })),
-      { onConflict: "user_id,client_entry_id" },
-    );
-    if (error) console.error("[dictation/vocab] notebook upsert", error.message);
-    else saved = true;
-  }
+  const { entries, saved } = await saveWordsToKnow(
+    supabase,
+    user?.id ?? null,
+    words.map((w) => ({ word: w.word, th: w.th, cefr: w.cefr, source: "dictation", heardAs: w.heardAs, excerpt: expected })),
+  );
 
   return NextResponse.json({ words, entries, saved }, { headers: NO_STORE });
 }
@@ -180,7 +130,14 @@ type StoredWord = {
   categoryIds?: string[];
   mastered?: boolean;
   createdAt?: string;
-  wordInfo?: { cefr?: string; score?: number; missCount?: number; heardAs?: string; lastOkDay?: string };
+  wordInfo?: {
+    cefr?: string;
+    score?: number;
+    missCount?: number;
+    heardAs?: string;
+    lastOkDay?: string;
+    misspelling?: string;
+  };
 };
 
 /** Random A2–B2 meanings for wrong choices, so a small deck still gets 4 options. */
@@ -241,6 +198,7 @@ export async function GET(req: Request) {
         missCount: Number(p.wordInfo!.missCount ?? 1),
         heardAs: p.wordInfo!.heardAs ?? "",
         lastOkDay: p.wordInfo!.lastOkDay,
+        misspelling: p.wordInfo!.misspelling || VOCAB_MISSPELLING[p.titleEn!] || "",
       },
     }));
   const deck = targetVocabDeck(stored, target).map((w) => ({
@@ -251,6 +209,8 @@ export async function GET(req: Request) {
     score: w.wordInfo.score,
     missCount: w.wordInfo.missCount,
     lastOkDay: w.wordInfo.lastOkDay ?? null,
+    /** For the "spelled right?" question; "" when there's none. */
+    misspelling: w.wordInfo.misspelling,
   }));
   return NextResponse.json({ target, words: deck, distractors: distractorMeanings(12) }, { headers: NO_STORE });
 }

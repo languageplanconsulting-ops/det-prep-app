@@ -9,7 +9,11 @@ import { sfxCorrect, sfxWrong } from "../lib/exam-sfx-mobile";
 import { useI18n } from "../lib/i18n";
 import { useSpeech } from "../lib/speech";
 
-type Question = { word: DailyVocabWord; choices: string[] };
+/** "What does it mean?" (4 Thai choices) or "Spelled right?" (true/false; shows the word or its misspelling). */
+type Question = { word: DailyVocabWord; kind: "meaning" | "spelling"; shown: string; choices: string[]; answer: string };
+
+const SPELLED_RIGHT = "สะกดถูก (มีคำนี้จริง)";
+const SPELLED_WRONG = "สะกดผิด";
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
@@ -21,8 +25,8 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 /**
- * Daily review of the words the learner missed in Listen & Type: 5 words (their target
- * score's words first), pick the Thai meaning. A first-try correct answer counts toward
+ * Daily review of the words the learner missed in Listen & Type or the Real Word level test: 5 words (their target
+ * score's words first) — the Thai meaning, or true/false "spelled right?". A first-try correct answer counts toward
  * "จำได้แล้ว" (two different days) — same notebook and rule as the website.
  */
 export default function DailyVocabScreen() {
@@ -42,10 +46,26 @@ export default function DailyVocabScreen() {
       const picked = deck.words.filter((w) => w.lastOkDay !== today).slice(0, DAILY_VOCAB_QUESTIONS);
       const pool = [...new Set([...deck.words.map((w) => w.th), ...deck.distractors].filter(Boolean))];
       setQuestions(
-        picked.map((word) => ({
-          word,
-          choices: shuffle([word.th, ...shuffle(pool.filter((m) => m !== word.th)).slice(0, 3)]),
-        })),
+        picked.map((word, i): Question => {
+          // every other word with a stored misspelling becomes a true/false spelling check
+          if (word.misspelling && i % 2 === 1) {
+            const right = Math.random() < 0.5;
+            return {
+              word,
+              kind: "spelling",
+              shown: right ? word.word : word.misspelling,
+              choices: [SPELLED_RIGHT, SPELLED_WRONG],
+              answer: right ? SPELLED_RIGHT : SPELLED_WRONG,
+            };
+          }
+          return {
+            word,
+            kind: "meaning",
+            shown: word.word,
+            choices: shuffle([word.th, ...shuffle(pool.filter((m) => m !== word.th)).slice(0, 3)]),
+            answer: word.th,
+          };
+        }),
       );
     });
   }, []);
@@ -59,18 +79,21 @@ export default function DailyVocabScreen() {
 
   const choose = (choice: string) => {
     if (!q || right) return;
-    if (choice === q.word.th) {
+    if (choice === q.answer) {
       sfxCorrect();
       setRight(choice);
       if (wrong.length === 0) {
         setScore((s) => s + 1);
         void markDailyVocabCorrect(q.word.id, localDay());
       }
-      setTimeout(() => {
-        setWrong([]);
-        setRight(null);
-        setIdx((i) => i + 1);
-      }, 900);
+      setTimeout(
+        () => {
+          setWrong([]);
+          setRight(null);
+          setIdx((i) => i + 1);
+        },
+        q.kind === "spelling" ? 1800 : 900,
+      );
     } else if (!wrong.includes(choice)) {
       sfxWrong();
       setWrong((w) => [...w, choice]);
@@ -113,14 +136,23 @@ export default function DailyVocabScreen() {
         {t("📚 ทบทวนคำศัพท์วันนี้", "📚 Today's word review")} · {progress}
       </Text>
       <View style={styles.wordBox}>
-        <Text style={styles.ask}>{t("คำนี้แปลว่าอะไร?", "What does this word mean?")}</Text>
-        <Text style={styles.word}>{q!.word.word}</Text>
+        <Text style={styles.ask}>
+          {q!.kind === "spelling" ? t("คำนี้สะกดถูกไหม?", "Is this spelled right?") : t("คำนี้แปลว่าอะไร?", "What does this word mean?")}
+        </Text>
+        <Text style={styles.word}>{q!.shown}</Text>
+        {q!.kind === "spelling" && (right || wrong.length > 0) ? (
+          <Text style={styles.reveal}>
+            {t(`ที่ถูกคือ ${q!.word.word} = ${q!.word.th}`, `Correct: ${q!.word.word} (${q!.word.th})`)}
+          </Text>
+        ) : null}
         <Text style={styles.meta}>
           {t(`ระดับ ${q!.word.cefr} · ควรรู้สำหรับ ${q!.word.score}+`, `${q!.word.cefr} · needed for ${q!.word.score}+`)}
         </Text>
-        <LuxuryPressable style={styles.speak} onPress={() => void speech.play(q!.word.word)}>
-          <Text style={styles.speakText}>🔊 {t("ฟังเสียง", "Listen")}</Text>
-        </LuxuryPressable>
+        {q!.kind === "meaning" ? (
+          <LuxuryPressable style={styles.speak} onPress={() => void speech.play(q!.word.word)}>
+            <Text style={styles.speakText}>🔊 {t("ฟังเสียง", "Listen")}</Text>
+          </LuxuryPressable>
+        ) : null}
       </View>
       {q!.choices.map((c, i) => {
         const isRight = right === c;
@@ -163,6 +195,7 @@ const styles = StyleSheet.create({
   ask: { fontSize: 11, fontWeight: "800", color: "#818CF8", letterSpacing: 1 },
   word: { fontSize: 34, fontWeight: "900", color: "#111827", marginTop: 6 },
   meta: { fontSize: 12, color: "#6B7280", marginTop: 4 },
+  reveal: { fontSize: 14, fontWeight: "800", color: "#047857", marginTop: 6, textAlign: "center" },
   speak: { marginTop: 10, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999, backgroundColor: "#fff" },
   speakText: { fontSize: 13, fontWeight: "800", color: "#4F46E5" },
   choice: {

@@ -381,7 +381,7 @@ export function NotebookListV2() {
             🎯 คำศัพท์ที่ต้องรู้{target ? ` สำหรับเป้า ${target} คะแนน` : ""}
           </p>
           <p className="mt-1 text-[13px] leading-6 text-slate-600">
-            คำที่คุณฟังไม่ออกหรือพิมพ์เป็นคำอื่นใน Listen &amp; Type ระบบเก็บให้อัตโนมัติ พร้อมความหมายและระดับคำ
+            คำที่คุณฟังไม่ออกใน Listen &amp; Type หรือตอบผิดในแบบทดสอบวัดระดับ Real Word ระบบเก็บให้อัตโนมัติ พร้อมความหมายและระดับคำ
             {target
               ? ` · ${targetVocabNeeded} คำเป็นระดับที่คนได้ ${target} ควรรู้ (เรียงไว้ก่อน)`
               : " · ตั้งเป้าคะแนนตอนเริ่ม Mock แล้วระบบจะบอกว่าคำไหนจำเป็นสำหรับเป้าคุณ"}
@@ -462,6 +462,10 @@ export function NotebookListV2() {
                         ) : null}
                         {e.wordInfo.heardAs ? (
                           <span className="text-slate-500">เคยพิมพ์เป็น &ldquo;{e.wordInfo.heardAs}&rdquo;</span>
+                        ) : e.source === "real-word" && e.wordInfo.misspelling ? (
+                          <span className="text-slate-500">
+                            ระวังสะกดผิดเป็น &ldquo;<span className="line-through">{e.wordInfo.misspelling}</span>&rdquo;
+                          </span>
                         ) : null}
                       </div>
                     ) : null}

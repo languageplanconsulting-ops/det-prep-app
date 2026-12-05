@@ -11,8 +11,12 @@
 
 import { classifyDictationMistakes, type DictationMistakeCategory } from "./dictation-mistakes";
 
-/** A word's CEFR level → the DET score it belongs to (same anchors as `cefr.ts`). A1 words are never saved. */
-export const VOCAB_CEFR_SCORE = { A2: 80, B1: 110, B2: 130, C1: 140, C2: 155 } as const;
+/**
+ * A word's CEFR level → the DET score it belongs to — English Plan's scale, the same one the
+ * Real Word level test reports (A1 ≈ 60 · A2 ≈ 80 · B1 ≈ 100 · B2 ≈ 125 · C1 ≈ 130 · C2 140+).
+ * A1 words are never saved.
+ */
+export const VOCAB_CEFR_SCORE = { A2: 80, B1: 100, B2: 125, C1: 130, C2: 140 } as const;
 export type VocabCefr = keyof typeof VOCAB_CEFR_SCORE;
 
 export function isVocabCefr(x: unknown): x is VocabCefr {
@@ -76,7 +80,7 @@ export type DictationVocabWord = {
   word: string;
   th: string;
   cefr: VocabCefr;
-  /** DET score this word belongs to (A2 80 · B1 110 · B2 130 · C1 140 · C2 155). */
+  /** DET score this word belongs to (A2 80 · B1 100 · B2 125 · C1 130 · C2 140). */
   score: number;
   /** What the learner typed instead ("logicd"), or "" when they skipped it. */
   heardAs: string;

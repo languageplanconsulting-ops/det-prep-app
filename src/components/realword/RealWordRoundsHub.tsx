@@ -9,6 +9,7 @@ import { HubMomentumStrip } from "@/components/practice/HubMomentumStrip";
 import { HubBoostsBadge } from "@/components/practice/HubBoostsBadge";
 import { EnhancedRoundCard } from "@/components/practice/EnhancedRoundCard";
 import { TimedRandomLauncher } from "@/components/practice/TimedRandomLauncher";
+import { RealWordLevelTestPanel } from "@/components/realword/RealWordLevelTestPanel";
 import { REALWORD_DIFFICULTIES, REALWORD_ROUND_NUMBERS } from "@/lib/realword-constants";
 import { getRealWordRoundStats, loadRealWordVisibleBank } from "@/lib/realword-storage";
 import type { RealWordRoundNum } from "@/types/realword";
@@ -73,6 +74,7 @@ export function RealWordRoundsHub() {
             </>
           }
         />
+        <RealWordLevelTestPanel />
         <TimedRandomLauncher skill="realword" />
         <RoundsExplainer />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">

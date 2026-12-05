@@ -35,8 +35,9 @@ function today(): string {
 }
 
 /**
- * Once a day on the practice home: "ทบทวนคำศัพท์วันนี้" — a 5-question meaning quiz over the
- * words the learner missed in Listen & Type, the ones their target score needs first.
+ * Once a day on the practice home: "ทบทวนคำศัพท์วันนี้" — 5 questions (meaning, and true/false
+ * "spelled right?" for words with a stored misspelling) over the words the learner missed in
+ * Listen & Type or the Real Word level test, the ones their target score needs first.
  * A word leaves the deck after a correct answer on two different days.
  */
 export function DailyVocabReview() {
@@ -76,11 +77,11 @@ export function DailyVocabReview() {
   if (!portalReady || stage === "hidden") return null;
 
   if (stage === "quiz") {
-    // Thai only — some older notebook cards hold an English phrase where the meaning goes.
+    // Thai only — some older notebook cards hold an English phrase (or "คำศัพท์: …") where the meaning goes.
     const extra = [
       ...(entries ?? []).filter((e) => e.categoryIds.includes("vocabulary")).map((e) => e.titleTh),
       ...FALLBACK_MEANINGS,
-    ].filter((m) => /[\u0E00-\u0E7F]/.test(m ?? ""));
+    ].filter((m) => /[\u0E00-\u0E7F]/.test(m ?? "") && !/[a-z]{3,}/i.test(m ?? ""));
     return (
       <NotebookVocabQuiz
         deck={deck}
@@ -88,6 +89,7 @@ export function DailyVocabReview() {
         maxQuestions={QUESTIONS}
         keepOrder
         speakWords
+        spellingQuestions
         extraMeanings={extra}
         onMastered={(id) => {
           recordVocabReviewCorrect(id);
@@ -115,7 +117,8 @@ export function DailyVocabReview() {
           ทบทวนคำศัพท์วันนี้ {n} คำ
         </h2>
         <p className="mt-1 text-sm leading-6 text-slate-600">
-          คำที่คุณเคยฟังไม่ออกใน Listen &amp; Type{target ? ` และจำเป็นสำหรับเป้า ${target} คะแนน` : ""} · ใช้เวลาไม่ถึง 1 นาที
+          คำที่คุณเคยพลาดใน Listen &amp; Type หรือ Real Word{target ? ` และจำเป็นสำหรับเป้า ${target} คะแนน` : ""} · ความหมาย +
+          สะกดถูกไหม · ใช้เวลาไม่ถึง 1 นาที
         </p>
         <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700">
           {deck

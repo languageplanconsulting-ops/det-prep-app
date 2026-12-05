@@ -1,4 +1,5 @@
 import type { Href } from "expo-router";
+import type { ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { LuxuryPressable } from "../components/LuxuryPressable";
@@ -16,6 +17,7 @@ export function RoundDifficultyPicker({
   difficulties,
   maxScores,
   rounds = PRACTICE_ROUNDS,
+  header,
 }: {
   title: string;
   subtitle: string;
@@ -24,6 +26,8 @@ export function RoundDifficultyPicker({
   maxScores: Record<Difficulty, number>;
   /** Which rounds to list; defaults to all practice rounds. */
   rounds?: readonly number[];
+  /** Shown under the subtitle, above the rounds (e.g. a level-test card). */
+  header?: ReactNode;
 }) {
   const { push } = useLuxuryRouter();
   const { t } = useI18n();
@@ -32,6 +36,7 @@ export function RoundDifficultyPicker({
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.sub}>{subtitle}</Text>
+      {header}
 
       {rounds.map((round, i) => (
         <FadeInItem key={round} index={i} step={60} style={styles.roundBlock}>

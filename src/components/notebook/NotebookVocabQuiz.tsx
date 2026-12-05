@@ -42,21 +42,40 @@ function meaningOf(w: NotebookEntry): string {
   return "";
 }
 
-type Question = { word: NotebookEntry; choices: string[]; answer: string };
+const SPELLED_RIGHT = "สะกดถูก (มีคำนี้จริง)";
+const SPELLED_WRONG = "สะกดผิด";
+
+/** "What does it mean?" (4 Thai choices) or "Is this spelled right?" (true/false, shows the word or its misspelling). */
+type Question =
+  | { kind: "meaning"; word: NotebookEntry; choices: string[]; answer: string }
+  | { kind: "spelling"; word: NotebookEntry; shown: string; choices: string[]; answer: string };
 
 function buildQuestions(
   deck: NotebookEntry[],
   maxQ: number,
   keepOrder: boolean,
   extraMeanings: string[],
+  spelling: boolean,
 ): Question[] {
   const usable = deck.filter((w) => w.titleEn?.trim() && meaningOf(w));
   const picked = (keepOrder ? usable : shuffle(usable)).slice(0, maxQ);
   const pool = Array.from(new Set([...usable.map(meaningOf), ...extraMeanings.filter(Boolean)]));
-  return picked.map((word) => {
+  return picked.map((word, i): Question => {
+    const misspelling = word.wordInfo?.misspelling;
+    // every other word that has a stored misspelling becomes a true/false spelling check
+    if (spelling && misspelling && i % 2 === 1) {
+      const right = Math.random() < 0.5;
+      return {
+        kind: "spelling",
+        word,
+        shown: right ? word.titleEn : misspelling,
+        choices: [SPELLED_RIGHT, SPELLED_WRONG],
+        answer: right ? SPELLED_RIGHT : SPELLED_WRONG,
+      };
+    }
     const answer = meaningOf(word);
     const distractors = shuffle(pool.filter((m) => m !== answer)).slice(0, 3);
-    return { word, answer, choices: shuffle([answer, ...distractors]) };
+    return { kind: "meaning", word, answer, choices: shuffle([answer, ...distractors]) };
   });
 }
 
@@ -75,6 +94,7 @@ export function NotebookVocabQuiz({
   keepOrder = false,
   extraMeanings = [],
   speakWords = false,
+  spellingQuestions = false,
 }: {
   deck: NotebookEntry[];
   /** Called on a clean first-try correct answer. */
@@ -88,9 +108,11 @@ export function NotebookVocabQuiz({
   extraMeanings?: string[];
   /** Read each word aloud (and show 🔊) — for words the learner missed by ear. */
   speakWords?: boolean;
+  /** Mix in true/false "is this spelled right?" questions for words with a stored misspelling. */
+  spellingQuestions?: boolean;
 }) {
   // Frozen for the session so a background entries refresh can't reshuffle mid-quiz.
-  const [questions] = useState(() => buildQuestions(deck, maxQuestions, keepOrder, extraMeanings));
+  const [questions] = useState(() => buildQuestions(deck, maxQuestions, keepOrder, extraMeanings, spellingQuestions));
   const [qIdx, setQIdx] = useState(0);
   const [wrongPicks, setWrongPicks] = useState<Set<string>>(new Set());
   const [correctPick, setCorrectPick] = useState<string | null>(null);
@@ -110,7 +132,7 @@ export function NotebookVocabQuiz({
   const usedAll = total < maxQuestions;
 
   useEffect(() => {
-    if (speakWords && q && !finished) browserSpeak(q.word.titleEn, { rate: 0.85 });
+    if (speakWords && q?.kind === "meaning" && !finished) browserSpeak(q.word.titleEn, { rate: 0.85 });
   }, [speakWords, q, finished]);
 
   const goNext = () => {
@@ -135,7 +157,8 @@ export function NotebookVocabQuiz({
       // Only mark mastered on a clean first-try correct — a wrong-then-right
       // answer stays in the deck so they can review it again later.
       if (wrongPicks.size === 0) onMastered(q.word.id);
-      timers.current.push(setTimeout(goNext, ADVANCE_MS));
+      // a spelling check shows the right spelling first — give it time to be read
+      timers.current.push(setTimeout(goNext, q.kind === "spelling" ? ADVANCE_MS + 900 : ADVANCE_MS));
     } else {
       sfxWrong();
       setWrongPicks((prev) => new Set(prev).add(choice));
@@ -199,9 +222,16 @@ export function NotebookVocabQuiz({
           <>
             {/* the word */}
             <div className="rounded-2xl bg-gradient-to-br from-indigo-50 to-sky-50 p-6 text-center ring-1 ring-indigo-100">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-indigo-400">คำนี้แปลว่าอะไร?</p>
-              <p className="mt-1 text-3xl font-black text-slate-900">{q.word.titleEn}</p>
-              {speakWords ? (
+              <p className="text-[11px] font-bold uppercase tracking-widest text-indigo-400">
+                {q.kind === "spelling" ? "คำนี้สะกดถูกไหม?" : "คำนี้แปลว่าอะไร?"}
+              </p>
+              <p className="mt-1 text-3xl font-black text-slate-900">{q.kind === "spelling" ? q.shown : q.word.titleEn}</p>
+              {q.kind === "spelling" && (correctPick || wrongPicks.size > 0) ? (
+                <p className="mt-2 text-sm text-slate-700">
+                  ที่ถูกคือ <strong className="text-emerald-700">{q.word.titleEn}</strong> = {meaningOf(q.word)}
+                </p>
+              ) : null}
+              {speakWords && q.kind === "meaning" ? (
                 <button
                   type="button"
                   onClick={() => browserSpeak(q.word.titleEn, { rate: 0.85 })}

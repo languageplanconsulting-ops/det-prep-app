@@ -1,5 +1,6 @@
 import { API_BASE_URL } from "./config";
 import type { DictationHabit } from "./dictation-mistakes";
+import type { RealWordTest, RealWordTestAnswer } from "./realword-level-test";
 import { getAdminToken, setAdminToken, clearAdminToken } from "./admin-unlock";
 import { getSupabase } from "./supabase";
 import type {
@@ -405,7 +406,7 @@ export type DictationVocabWord = {
   word: string;
   th: string;
   cefr: "A2" | "B1" | "B2" | "C1" | "C2";
-  /** DET score the word belongs to (A2 80 · B1 110 · B2 130 · C1 140 · C2 155). */
+  /** DET score the word belongs to (A2 80 · B1 100 · B2 125 · C1 130 · C2 140). */
   score: number;
   /** What the learner typed instead, or "" when they skipped it. */
   heardAs: string;
@@ -443,6 +444,8 @@ export type DailyVocabWord = {
   missCount: number;
   /** Local day of the last first-try correct review, or null. */
   lastOkDay: string | null;
+  /** A learner-style misspelling for the "spelled right?" question ("" or missing when there's none). */
+  misspelling?: string;
 };
 
 export type DailyVocabDeck = { target: number | null; words: DailyVocabWord[]; distractors: string[] };
@@ -468,6 +471,42 @@ export async function markDailyVocabCorrect(id: string, day: string): Promise<vo
     });
   } catch {
     /* the next review just asks it again */
+  }
+}
+
+/** A fresh random Real Word level test (5 words per level, A1 → C2). Null on failure. */
+export async function fetchRealWordLevelTest(): Promise<RealWordTest | null> {
+  try {
+    const res = await apiFetch(`${API_BASE_URL}/api/realword/level-test`, { headers: await authHeaders() });
+    if (!res.ok) return null;
+    return ((await res.json()) as { test: RealWordTest }).test;
+  } catch {
+    return null;
+  }
+}
+
+/** Saved word from the level test (as the notebook stores it). */
+export type RealWordSavedWord = { id: string; titleEn: string; titleTh: string };
+
+/**
+ * Finished level test → the server saves the words they got wrong (A2+) to "คำศัพท์ที่ต้องรู้".
+ * Null on failure.
+ */
+export async function postRealWordLevelTest(
+  target: number,
+  answers: RealWordTestAnswer[],
+): Promise<{ entries: RealWordSavedWord[]; saved: boolean } | null> {
+  try {
+    const res = await apiFetch(`${API_BASE_URL}/api/realword/level-test`, {
+      method: "POST",
+      headers: await authHeaders(),
+      body: JSON.stringify({ target, answers }),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { entries?: RealWordSavedWord[]; saved?: boolean };
+    return { entries: Array.isArray(body.entries) ? body.entries : [], saved: body.saved === true };
+  } catch {
+    return null;
   }
 }
 
