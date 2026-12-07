@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import type { Plan, PlanItem } from "@/lib/study-plan/plan";
 import type { SkillKey } from "@/lib/study-plan/diagnostic";
+import { COURSE_SKILLS, FAST_TRACK, courseGroups } from "@/lib/study-plan/fast-track-course";
 
 const TH: Record<SkillKey, string> = { reading: "อ่าน", listening: "ฟัง", speaking: "พูด", writing: "เขียน" };
 const NAVY = "#004AAD";
@@ -173,25 +174,57 @@ function StartModal({
   );
 }
 
-function Item({ item, index, freeUser, onStart }: { item: PlanItem; index: number; freeUser: boolean; onStart: (skill: SkillKey) => void }) {
-  const active = !item.locked;
+// Informative, not salesy: what the real course teaches for THIS weakness, with real lesson counts/hours.
+function CourseBox({ item }: { item: PlanItem }) {
+  const skill = COURSE_SKILLS[item.skill];
+  const groups = courseGroups(item.skill, item.courseGroups);
   return (
-    <div style={{ display: "flex", gap: 10, padding: 12, borderRadius: 12, background: active ? "#f4f8ff" : "#fff", border: active ? `2px solid ${NAVY}` : "1px solid #e3e8f0", opacity: active ? 1 : 0.72 }}>
+    <a
+      href={FAST_TRACK.lessonsUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      style={{ display: "block", marginTop: 10, padding: "10px 11px", borderRadius: 10, background: "#f7f9fc", border: "1px solid #e3e8f0", textDecoration: "none", color: "#1a1a2e" }}
+    >
+      <div style={{ fontSize: 11.5, fontWeight: 600, color: NAVY }}>📘 บทที่สอนจุดนี้ในคอร์ส Fast Track</div>
+      <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 4 }}>
+        {groups.map((g) => (
+          <div key={g.key} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12, color: "#3a4254" }}>
+            <span>• {g.titleTh}</span>
+            <span style={{ flexShrink: 0, color: "#5b6472" }}>{g.lessons} บท</span>
+          </div>
+        ))}
+      </div>
+      <div style={{ marginTop: 8, paddingTop: 7, borderTop: "1px dashed #d8dfea", display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "2px 8px", fontSize: 11.5, color: "#5b6472" }}>
+        <span style={{ whiteSpace: "nowrap" }}>{skill.labelEn} ทั้งหมด {skill.lessons} บท · {skill.hours} ชม.</span>
+        <span style={{ color: NAVY, fontWeight: 600, whiteSpace: "nowrap" }}>ดูรายการบท ↗</span>
+      </div>
+    </a>
+  );
+}
+
+function Item({ item, index, onStart }: { item: PlanItem; index: number; onStart: (skill: SkillKey) => void }) {
+  const active = !item.locked;
+  const muted = "#5b6472";
+  return (
+    <div style={{ display: "flex", gap: 10, padding: 12, borderRadius: 12, background: active ? "#f4f8ff" : "#fff", border: active ? `2px solid ${NAVY}` : "1px solid #e3e8f0" }}>
       <div style={{ flexShrink: 0, width: 26, height: 26, borderRadius: "50%", background: active ? NAVY : "#d3d7df", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 500 }}>
         {index + 1}
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14, fontWeight: 500, color: "#1a1a2e" }}>
-          {TH[item.skill]} <span style={{ color: active ? "#993c1d" : "#5b6472", fontWeight: 400 }}>(จาก {item.fromScore})</span>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+          <div style={{ fontSize: 14, fontWeight: 500, color: "#1a1a2e" }}>
+            {TH[item.skill]} <span style={{ color: active ? "#993c1d" : muted, fontWeight: 400 }}>(จาก {item.fromScore})</span>
+          </div>
+          <div style={{ flexShrink: 0, color: active ? NAVY : "#9aa1ad", fontSize: 14 }}>{active ? "▶" : "🔒"}</div>
         </div>
-        <div style={{ fontSize: 12, color: active ? "#993c1d" : "#5b6472", marginTop: 2 }}>{item.whyTh}</div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 8, alignItems: "center" }}>
+        <div style={{ fontSize: 12, color: active ? "#993c1d" : muted, marginTop: 2 }}>{item.whyTh}</div>
+        <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 8 }}>ฝึกในแอปนี้</div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 4, alignItems: "center" }}>
           {item.modules.map((m) => (
-            <span key={m.id} style={{ fontSize: 11, background: active ? "#e7eefb" : "#eef0f3", color: active ? NAVY : "#5b6472", borderRadius: 6, padding: "3px 8px" }}>
+            <span key={m.id} style={{ fontSize: 11, background: active ? "#e7eefb" : "#eef0f3", color: active ? NAVY : muted, borderRadius: 6, padding: "3px 8px" }}>
               {m.titleTh}
             </span>
           ))}
-          <span style={{ fontSize: 11, color: "#888", padding: "3px 4px" }}>~{item.estMinutes} นาที</span>
         </div>
         {active ? (
           <button
@@ -201,15 +234,58 @@ function Item({ item, index, freeUser, onStart }: { item: PlanItem; index: numbe
             เริ่มเลย →
           </button>
         ) : (
-          <Link
-            href="/pricing"
-            style={{ display: "inline-block", marginTop: 10, background: "#fff7df", color: "#7a5e00", textDecoration: "none", border: "1px solid #e3c98a", borderRadius: 9, padding: "8px 14px", fontSize: 12, fontWeight: 500 }}
-          >
-            🔒 ปลดล็อกเพื่อฝึก{TH[item.skill]}
-          </Link>
+          <div style={{ marginTop: 6, fontSize: 11, color: "#9aa1ad" }}>🔒 แบบฝึกส่วนนี้เปิดให้นักเรียนคอร์ส</div>
         )}
+        <CourseBox item={item} />
       </div>
-      <div style={{ flexShrink: 0, color: active ? NAVY : "#9aa1ad", fontSize: 16 }}>{active ? "▶" : "🔒"}</div>
+    </div>
+  );
+}
+
+// One factual summary of the course, built from THIS learner's plan (their skills, in their order, their gap).
+function CourseSummary({ plan }: { plan: Plan }) {
+  const gap = plan.target - plan.predicted;
+  const row = { display: "flex", justifyContent: "space-between", fontSize: 12.5, color: "#3a4254", padding: "5px 0", borderBottom: "1px solid #eef1f6" } as const;
+  const fact = { display: "flex", gap: 7, fontSize: 12.5, color: "#3a4254", lineHeight: 1.5 } as const;
+  return (
+    <div style={{ margin: "0 14px 16px", background: "#fff", border: "1px solid #e3e8f0", borderRadius: 12, padding: 14 }}>
+      <div style={{ fontSize: 14, fontWeight: 600, color: "#1a1a2e" }}>ถ้าอยากเรียนตามแผนนี้กับผู้สอน</div>
+      <div style={{ fontSize: 12, color: "#5b6472", marginTop: 3 }}>คอร์ส {FAST_TRACK.name} สอนทุกทักษะในแผนของคุณ ตามลำดับเดียวกัน</div>
+
+      <div style={{ marginTop: 10 }}>
+        {plan.items.map((it) => {
+          const c = COURSE_SKILLS[it.skill];
+          return (
+            <div key={it.skill} style={row}>
+              <span>{TH[it.skill]} <span style={{ color: "#94a3b8" }}>({c.labelEn})</span></span>
+              <span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{c.lessons} บท · {c.hours} ชม.</span>
+            </div>
+          );
+        })}
+        <div style={{ ...row, borderBottom: "none", color: "#5b6472" }}>
+          <span>+ ภาพรวมข้อสอบ และ {FAST_TRACK.finale.titleTh}</span>
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, fontWeight: 600, color: "#1a1a2e", paddingTop: 6, borderTop: "1px solid #d8dfea" }}>
+          <span>รวม</span>
+          <span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{FAST_TRACK.totalLessons} บท · ~{Math.round(FAST_TRACK.totalHours)} ชม.</span>
+        </div>
+      </div>
+
+      <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 6 }}>
+        <div style={fact}><span>✓</span><span>{FAST_TRACK.accessTh} — ข้อที่ล็อกในแผนนี้เปิดหมด</span></div>
+        {gap > 0 ? (
+          <div style={fact}><span>✓</span><span>คุณห่างเป้า {gap} คะแนน · นักเรียนส่วนใหญ่ของคอร์สเพิ่ม {FAST_TRACK.typicalGainTh} ใน 1–6 เดือน</span></div>
+        ) : null}
+        <div style={fact}><span>✓</span><span>สอนโดยพี่ดอย (DET 155/160) · คะแนนไม่เพิ่ม เรียนใหม่ฟรี</span></div>
+      </div>
+
+      <a href={FAST_TRACK.url} target="_blank" rel="noopener noreferrer" style={{ display: "block", marginTop: 14, background: NAVY, color: "#fff", textDecoration: "none", borderRadius: 10, padding: 11, fontSize: 14, fontWeight: 500, textAlign: "center" }}>
+        ดูรายละเอียดคอร์ส ↗
+      </a>
+      <a href={FAST_TRACK.trialUrl} target="_blank" rel="noopener noreferrer" style={{ display: "block", marginTop: 8, background: "#fff", color: NAVY, textDecoration: "none", border: "1.5px solid #cdd6e6", borderRadius: 10, padding: 10, fontSize: 13.5, fontWeight: 500, textAlign: "center" }}>
+        ลองเรียนฟรีก่อน (3 บท) ↗
+      </a>
+      <div style={{ marginTop: 8, fontSize: 11.5, color: "#94a3b8", textAlign: "center" }}>ค่าเรียน {FAST_TRACK.priceTh}</div>
     </div>
   );
 }
@@ -225,28 +301,24 @@ export default function StudyPlanView({ plan, freeUser = false }: { plan: Plan; 
       </div>
       <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
         {plan.items.map((it, i) => (
-          <Item key={it.skill} item={it} index={i} freeUser={freeUser} onStart={setModalSkill} />
+          <Item key={it.skill} item={it} index={i} onStart={setModalSkill} />
         ))}
-        <Link
-          href="/pricing"
-          style={{ display: "flex", gap: 10, padding: 12, border: "1px solid #ead9a6", borderRadius: 12, background: "#fcf6e6", textDecoration: "none", opacity: 0.95 }}
+        <a
+          href={FAST_TRACK.lessonsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ display: "flex", gap: 10, padding: 12, border: "1px solid #ead9a6", borderRadius: 12, background: "#fcf6e6", textDecoration: "none" }}
         >
           <div style={{ flexShrink: 0, width: 26, height: 26, borderRadius: "50%", background: "#FFCC00", color: "#5a4600", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14 }}>⚑</div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 14, fontWeight: 500, color: "#1a1a2e" }}>เส้นชัย: {plan.finishLine.titleTh}</div>
+            <div style={{ fontSize: 11.5, color: "#7a5e00", marginTop: 3 }}>
+              ในคอร์ส: {FAST_TRACK.finale.titleTh} · <span style={{ whiteSpace: "nowrap" }}>{FAST_TRACK.finale.lessons} บท · {FAST_TRACK.finale.durationTh} ↗</span>
+            </div>
           </div>
-          <div style={{ flexShrink: 0, color: "#9aa1ad", fontSize: 16 }}>🔒</div>
-        </Link>
+        </a>
       </div>
-      <div style={{ margin: "0 14px 16px", background: "#fff7df", border: "1px solid #ffe18a", borderRadius: 12, padding: 13, textAlign: "center" }}>
-        <div style={{ fontSize: 13, color: "#5a4600" }}>ปลดล็อกทั้งแผน — เริ่มจากจุดอ่อนที่สุดของคุณ</div>
-        <Link
-          href="/pricing"
-          style={{ display: "block", marginTop: 9, width: "100%", boxSizing: "border-box", background: NAVY, color: "#fff", textDecoration: "none", border: "none", borderRadius: 10, padding: 11, fontSize: 14, fontWeight: 500 }}
-        >
-          ดูแพ็กเกจ →
-        </Link>
-      </div>
+      {freeUser ? <CourseSummary plan={plan} /> : null}
 
       {modalSkill ? <StartModal skill={modalSkill} freeUser={freeUser} onClose={() => setModalSkill(null)} /> : null}
     </div>
