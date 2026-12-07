@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+
 import DiagnosticReportView from "@/components/study-plan/DiagnosticReportView";
 import StudyPlanView from "@/components/study-plan/StudyPlanView";
 import type { Report } from "@/lib/study-plan/diagnostic";
@@ -18,7 +20,9 @@ function Notice({ children }: { children: React.ReactNode }) {
 export default async function StudyPlanResultPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const userId = await getOptionalAuthUserId();
-  if (!userId) return <Notice>กรุณาเข้าสู่ระบบเพื่อดูผลแบบทดสอบของคุณ</Notice>;
+  // Logged out (e.g. tapped the link in an email on their phone): send them to
+  // login and straight back here, instead of a dead-end "please log in" line.
+  if (!userId) redirect(`/login?redirect=${encodeURIComponent(`/study-plan/result/${id}`)}`);
 
   const supabase = await createRouteHandlerSupabase();
   const { data: row } = await supabase.from("study_plan_results").select("report").eq("id", id).single();
