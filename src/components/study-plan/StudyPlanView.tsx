@@ -7,6 +7,8 @@ import type { Plan, PlanItem } from "@/lib/study-plan/plan";
 import type { SkillKey } from "@/lib/study-plan/diagnostic";
 import { COURSE_SKILLS, FAST_TRACK, courseGroups } from "@/lib/study-plan/fast-track-course";
 
+import CurrentStudentClaim from "./CurrentStudentClaim";
+
 const TH: Record<SkillKey, string> = { reading: "อ่าน", listening: "ฟัง", speaking: "พูด", writing: "เขียน" };
 const NAVY = "#004AAD";
 
@@ -234,7 +236,10 @@ function Item({ item, index, onStart }: { item: PlanItem; index: number; onStart
             เริ่มเลย →
           </button>
         ) : (
-          <div style={{ marginTop: 6, fontSize: 11, color: "#9aa1ad" }}>🔒 แบบฝึกส่วนนี้เปิดให้นักเรียนคอร์ส</div>
+          <div style={{ marginTop: 6, fontSize: 11, color: "#9aa1ad" }}>
+            🔒 แบบฝึกส่วนนี้เปิดให้นักเรียนคอร์ส ·{" "}
+            <a href="#already-student" style={{ color: NAVY, fontWeight: 600, textDecoration: "none", whiteSpace: "nowrap" }}>เป็นนักเรียนคอร์สแล้ว?</a>
+          </div>
         )}
         <CourseBox item={item} />
       </div>
@@ -319,6 +324,7 @@ export default function StudyPlanView({ plan, freeUser = false }: { plan: Plan; 
         </a>
       </div>
       {freeUser ? <CourseSummary plan={plan} /> : null}
+      {freeUser ? <CurrentStudentClaim /> : null}
 
       {modalSkill ? <StartModal skill={modalSkill} freeUser={freeUser} onClose={() => setModalSkill(null)} /> : null}
     </div>

@@ -25,11 +25,15 @@ export async function sendFastTrackRequestToAdmin(params: {
   studentEmail: string;
   studentName: string | null;
   submittedAtIso: string;
+  /** Where the student asked from; the study-plan report means "course student, app still locked". */
+  source?: "study_plan_report";
 }): Promise<{ ok: boolean; error?: string }> {
   const to = notifyEmailDefault();
   const name = params.studentName?.trim() || "—";
+  const fromReport = params.source === "study_plan_report";
   const html = `
     <p><strong>New Duolingo Fast Track VIP request</strong></p>
+    ${fromReport ? "<p>From: <strong>study-plan report</strong> — says they are a current course student and the app is still locked. Check Thinkific (Duolingo Fast Track), then approve and send the password.</p>" : ""}
     <p>Email: <a href="mailto:${params.studentEmail}">${params.studentEmail}</a><br/>
     Name: ${escapeHtml(name)}<br/>
     Submitted (UTC): ${escapeHtml(params.submittedAtIso)}</p>
@@ -41,7 +45,7 @@ export async function sendFastTrackRequestToAdmin(params: {
   `;
   const r = await sendResendEmail({
     to,
-    subject: `[English Plan] Fast Track VIP request — ${params.studentEmail}`,
+    subject: `[English Plan] Fast Track VIP request${fromReport ? " (from report)" : ""} — ${params.studentEmail}`,
     html,
   });
   if (!r.ok) {
