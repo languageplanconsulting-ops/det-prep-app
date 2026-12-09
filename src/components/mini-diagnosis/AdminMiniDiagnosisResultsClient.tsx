@@ -267,7 +267,16 @@ function renderObjectiveReview(taskType: string, answer: unknown, item: StepItem
 
 // ─── Step review card ─────────────────────────────────────────────────────────
 
-function StepReviewCard({ item, response }: { item: StepItem; response: ResponseRow | null }) {
+function StepReviewCard({
+  item,
+  response,
+  redoHref,
+}: {
+  item: StepItem;
+  response: ResponseRow | null;
+  /** Where a voided photo step can be redone (results/[id]/photo). */
+  redoHref?: string;
+}) {
   const [open, setOpen] = useState(false);
   const score = Math.round(Number(response?.score ?? 0));
   const good = score >= 112; // ≥70%
@@ -283,9 +292,19 @@ function StepReviewCard({ item, response }: { item: StepItem; response: Response
           </span>
           <span className="flex-1 text-sm font-semibold text-slate-800">{taskLabel(item.task_type)}</span>
         </div>
-        <p className="border-t border-slate-100 px-4 pb-4 pt-3 text-sm leading-relaxed text-slate-600">
-          {response.voided_note_th || "ข้อนี้ไม่นับคะแนน เพราะเกิดปัญหาจากฝั่งระบบ"}
-        </p>
+        <div className="border-t border-slate-100 px-4 pb-4 pt-3">
+          <p className="text-sm leading-relaxed text-slate-600">
+            {response.voided_note_th || "ข้อนี้ไม่นับคะแนน เพราะเกิดปัญหาจากฝั่งระบบ"}
+          </p>
+          {redoHref && item.task_type === "write_about_photo" ? (
+            <a
+              href={redoHref}
+              className="mt-3 inline-flex w-full items-center justify-center rounded-xl bg-ep-blue px-4 py-3 text-sm font-bold text-white"
+            >
+              ทำข้อนี้ใหม่ (~1 นาที) แล้วดูคะแนนใหม่ →
+            </a>
+          ) : null}
+        </div>
       </div>
     );
   }
@@ -715,7 +734,12 @@ export function AdminMiniDiagnosisResultsClient({ sessionId }: { sessionId: stri
             <p className="text-xs text-slate-400">แตะเพื่อดูคำตอบ + เฉลย</p>
           </div>
           {merged.map(({ item, response }) => (
-            <StepReviewCard key={item.step_index} item={item} response={response} />
+            <StepReviewCard
+              key={item.step_index}
+              item={item}
+              response={response}
+              redoHref={`/mini-diagnosis/results/${sessionId}/photo`}
+            />
           ))}
         </section>
 
