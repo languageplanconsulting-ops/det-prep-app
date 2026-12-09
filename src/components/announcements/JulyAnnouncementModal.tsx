@@ -76,6 +76,9 @@ export function JulyAnnouncementModal() {
   useEffect(() => {
     if (loading) return;
     if (HIDDEN_PATHS.has(pathname)) return;
+    // Result links are opened from emails, often on a fresh phone browser: nothing
+    // should sit on top of the one "log in to see your result" button.
+    if (pathname.startsWith("/study-plan/result/")) return;
     try {
       if (window.localStorage.getItem(DISMISS_KEY) !== "1") setOpen(true);
     } catch {

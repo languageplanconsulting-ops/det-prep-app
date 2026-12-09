@@ -22,6 +22,12 @@ type ResponseRow = {
   score: number;
   answer?: unknown;
   review?: Record<string, unknown> | null;
+  /**
+   * Set by an admin when a step broke on our side (e.g. the photo never loaded),
+   * so it was taken out of the score instead of making the learner redo the test.
+   */
+  voided?: boolean;
+  voided_note_th?: string;
 };
 
 type ResultRow = {
@@ -82,12 +88,15 @@ function breakdownLabel(key: string) {
   return labels[key] ?? key.replaceAll("_", " ");
 }
 
-function breakdownPctLabel(skill: string, part: string) {
+function breakdownPctLabel(skill: string, part: string, photoVoided = false) {
   const map: Record<string, Record<string, string>> = {
     listening: { dictation: "50%", interactive_listening: "50%" },
     speaking: { read_then_speak: "100%" },
     reading: { fill_in_blanks: "50%", vocabulary_reading: "50%" },
-    writing: { write_about_photo: "55%", dictation: "30%", fill_in_blanks: "15%" },
+    // Without the photo, the 30/15 weights are rescaled to 30/45 and 15/45.
+    writing: photoVoided
+      ? { dictation: "67%", fill_in_blanks: "33%" }
+      : { write_about_photo: "55%", dictation: "30%", fill_in_blanks: "15%" },
   };
   return map[skill]?.[part] ?? "";
 }
@@ -258,12 +267,47 @@ function renderObjectiveReview(taskType: string, answer: unknown, item: StepItem
 
 // ─── Step review card ─────────────────────────────────────────────────────────
 
-function StepReviewCard({ item, response }: { item: StepItem; response: ResponseRow | null }) {
+function StepReviewCard({
+  item,
+  response,
+  redoHref,
+}: {
+  item: StepItem;
+  response: ResponseRow | null;
+  /** Where a voided photo step can be redone (results/[id]/photo). */
+  redoHref?: string;
+}) {
   const [open, setOpen] = useState(false);
   const score = Math.round(Number(response?.score ?? 0));
   const good = score >= 112; // ≥70%
   const mid = score >= 80;
   const hasImprovement = Boolean(response?.review?.improvementPoints);
+
+  if (response?.voided) {
+    return (
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex w-full items-center gap-3 px-4 py-3.5">
+          <span className="flex h-9 w-14 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-500">
+            ไม่นับ
+          </span>
+          <span className="flex-1 text-sm font-semibold text-slate-800">{taskLabel(item.task_type)}</span>
+        </div>
+        <div className="border-t border-slate-100 px-4 pb-4 pt-3">
+          <p className="text-sm leading-relaxed text-slate-600">
+            {response.voided_note_th || "ข้อนี้ไม่นับคะแนน เพราะเกิดปัญหาจากฝั่งระบบ"}
+          </p>
+          {redoHref && item.task_type === "write_about_photo" ? (
+            <a
+              href={redoHref}
+              className="mt-3 inline-flex w-full items-center justify-center rounded-xl bg-ep-blue px-4 py-3 text-sm font-bold text-white"
+            >
+              ทำข้อนี้ใหม่ (~1 นาที) แล้วดูคะแนนใหม่ →
+            </a>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -501,6 +545,7 @@ export function AdminMiniDiagnosisResultsClient({ sessionId }: { sessionId: stri
 
   const responses = useMemo(() => result?.report_payload?.responses ?? [], [result]);
   const scoreBreakdown = useMemo(() => result?.report_payload?.scoreBreakdown ?? {}, [result]);
+  const photoVoided = responses.some((r) => r.task_type === "write_about_photo" && r.voided);
   const merged = useMemo(
     () =>
       stepItems.map((item) => ({
@@ -689,7 +734,12 @@ export function AdminMiniDiagnosisResultsClient({ sessionId }: { sessionId: stri
             <p className="text-xs text-slate-400">แตะเพื่อดูคำตอบ + เฉลย</p>
           </div>
           {merged.map(({ item, response }) => (
-            <StepReviewCard key={item.step_index} item={item} response={response} />
+            <StepReviewCard
+              key={item.step_index}
+              item={item}
+              response={response}
+              redoHref={`/mini-diagnosis/results/${sessionId}/photo`}
+            />
           ))}
         </section>
 
@@ -730,8 +780,8 @@ export function AdminMiniDiagnosisResultsClient({ sessionId }: { sessionId: stri
                       <div key={part} className="flex items-center justify-between text-xs text-slate-600">
                         <span>
                           {breakdownLabel(part)}
-                          {breakdownPctLabel(skill, part) ? (
-                            <span className="ml-1 text-slate-400">({breakdownPctLabel(skill, part)})</span>
+                          {breakdownPctLabel(skill, part, photoVoided) ? (
+                            <span className="ml-1 text-slate-400">({breakdownPctLabel(skill, part, photoVoided)})</span>
                           ) : null}
                         </span>
                         <span className="font-mono font-bold">{Math.round(Number(partScore ?? 0))}</span>

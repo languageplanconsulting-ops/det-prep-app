@@ -14,16 +14,35 @@ import { useCallback, useEffect, useRef, useState } from "react";
  */
 const MAX_AUTO_RETRIES = 3;
 
+/** "mock" = the mock test's black-border look; "soft" = rounded cards (mini diagnosis). */
+const TONES = {
+  mock: {
+    empty: "rounded-[4px] border-4 border-dashed border-black bg-neutral-50",
+    overlay: "rounded-[4px] border-4 border-black bg-white/90",
+    failed: "rounded-[4px] border-4 border-black bg-amber-50",
+    button: "border-2 border-black bg-ep-blue shadow-[3px_3px_0_0_#000]",
+  },
+  soft: {
+    empty: "rounded-xl border-2 border-dashed border-slate-200 bg-slate-50",
+    overlay: "rounded-xl bg-white/90",
+    failed: "rounded-xl border border-amber-200 bg-amber-50",
+    button: "rounded-xl bg-ep-blue",
+  },
+} as const;
+
 export function MockPhoto({
   url,
   onReady,
   className = "max-h-64 w-full rounded-[4px] border-4 border-black object-cover",
+  tone = "mock",
 }: {
   url: string;
   /** Fired once the photo is on screen — or once we've given up, so the step never hangs. */
   onReady?: () => void;
   className?: string;
+  tone?: keyof typeof TONES;
 }) {
+  const t = TONES[tone];
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<"loading" | "loaded" | "failed">("loading");
   const readyFired = useRef(false);
@@ -95,7 +114,7 @@ export function MockPhoto({
 
   if (!url) {
     return (
-      <div className="rounded-[4px] border-4 border-dashed border-black bg-neutral-50 p-6 text-center text-sm font-bold text-neutral-600">
+      <div className={`${t.empty} p-6 text-center text-sm font-bold text-neutral-600`}>
         Photo not provided / ไม่มีรูป
       </div>
     );
@@ -105,7 +124,7 @@ export function MockPhoto({
 
   if (status === "failed") {
     return (
-      <div className="space-y-3 rounded-[4px] border-4 border-black bg-amber-50 p-5 text-center">
+      <div className={`${t.failed} space-y-3 p-5 text-center`}>
         <p className="text-sm font-black text-neutral-900">โหลดรูปไม่สำเร็จ</p>
         <p className="text-xs font-bold text-neutral-600">
           เน็ตอาจสะดุดชั่วคราว กดปุ่มด้านล่างเพื่อโหลดรูปอีกครั้ง
@@ -118,7 +137,7 @@ export function MockPhoto({
             setStatus("loading");
             setAttempt((a) => a + 1);
           }}
-          className="border-2 border-black bg-ep-blue px-4 py-2 text-sm font-black text-white shadow-[3px_3px_0_0_#000]"
+          className={`${t.button} px-4 py-2 text-sm font-black text-white`}
         >
           โหลดรูปใหม่ / Reload photo
         </button>
@@ -129,7 +148,7 @@ export function MockPhoto({
   return (
     <div className="relative">
       {status === "loading" ? (
-        <div className="absolute inset-0 z-10 flex items-center justify-center rounded-[4px] border-4 border-black bg-white/90">
+        <div className={`${t.overlay} absolute inset-0 z-10 flex items-center justify-center`}>
           <div className="flex items-center gap-2 text-sm font-black text-[#004AAD]">
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#004AAD] border-t-transparent" />
             Loading photo...

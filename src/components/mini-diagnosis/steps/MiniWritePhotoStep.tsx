@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { PrimaryButton, SoftCard } from "@/components/mini-diagnosis/steps/ui";
+import { MockPhoto } from "@/components/mock-test/questions/MockPhoto";
 
 const WORD_GOAL = 20;
 
@@ -28,9 +29,11 @@ export function MiniWritePhotoStep({
   return (
     <div className="space-y-4">
       <SoftCard>
+        {/* A plain <img> showed a blank box whenever the external host hiccuped (a learner
+            on 2026-12-09 could only write "I cannot see the picture."). MockPhoto retries,
+            then offers a reload button instead of failing silently. */}
         {url ? (
-          // eslint-disable-next-line @next/next/no-img-element -- dynamic admin URLs
-          <img src={url} alt="ภาพสำหรับบรรยาย" className="max-h-64 w-full rounded-xl object-cover" />
+          <MockPhoto url={url} tone="soft" className="max-h-64 w-full rounded-xl object-cover" />
         ) : null}
         {promptTh ? <p className="mt-3 text-sm font-bold text-slate-800">{promptTh}</p> : null}
         {promptEn ? <p className="mt-1 text-xs text-slate-500">{promptEn}</p> : null}

@@ -14,7 +14,10 @@ export async function POST(request: Request) {
   const fullName =
     typeof body.fullName === "string" ? body.fullName.trim() || null : null;
 
-  const result = await submitFastTrackRequest(email, fullName);
+  const source =
+    body.source === "study_plan_report" ? "study_plan_report" : undefined;
+
+  const result = await submitFastTrackRequest(email, fullName, { source });
 
   if (!result.ok) {
     return NextResponse.json(

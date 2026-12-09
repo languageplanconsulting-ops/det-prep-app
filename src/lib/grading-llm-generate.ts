@@ -310,10 +310,14 @@ export async function generateGradingJsonObject(opts: {
     } catch (err) {
       lastError = err;
       const isLast = i === chain.length - 1;
-      // Only switch providers when this one genuinely can't serve us (out of
-      // credit, retired model, rejected key). A bad payload or an unparseable
-      // reply would fail on every provider, so we don't burn the chain on it.
-      if (isLast || !isProviderUnavailableError(err)) break;
+      // Switch models when this one genuinely can't serve us (out of credit,
+      // retired model, rejected key) OR it stayed overloaded through every
+      // same-model retry (Gemini 503 "high demand" — a preview model can be
+      // saturated for minutes while other models answer fine). A bad payload
+      // or an unparseable reply would fail on every provider, so we don't
+      // burn the chain on it.
+      const canFallBack = isProviderUnavailableError(err) || isTransientProviderError(err);
+      if (isLast || !canFallBack) break;
       if (!hasTimeForAnotherAttempt(opts.deadlineAt, 0)) {
         console.warn(`[${label}] out of time budget, not falling back`);
         break;

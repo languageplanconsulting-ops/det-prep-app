@@ -33,6 +33,7 @@ function generateAccessPassword(): string {
 export async function submitFastTrackRequest(
   emailRaw: string,
   fullNameRaw: string | null,
+  opts: { source?: "study_plan_report" } = {},
 ): Promise<
   | { ok: true; emailSent: boolean; emailError?: string }
   | { ok: false; error: string }
@@ -74,6 +75,7 @@ export async function submitFastTrackRequest(
     studentEmail: norm,
     studentName: fullName,
     submittedAtIso: submittedAt,
+    source: opts.source,
   });
 
   if (!mail.ok) {
