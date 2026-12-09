@@ -5,6 +5,7 @@ import { synthesizeEnglishSpeechWithDeepgram } from "@/lib/deepgram-synthesize";
 import { synthesizeEnglishSpeechWithGemini } from "@/lib/gemini-synthesize";
 import { synthesizeEnglishSpeechWithInworld } from "@/lib/inworld-synthesize";
 import { parseMiniDiagnosisUploadJson } from "@/lib/mini-diagnosis/upload";
+import { ensureMockImageBucket, mirrorImagesInContent } from "@/lib/mock-test/mirror-image";
 import { createServiceRoleSupabase } from "@/lib/supabase-admin";
 import { createRouteHandlerSupabase } from "@/lib/supabase-route";
 
@@ -113,6 +114,25 @@ async function enrichMiniDiagnosisAudio(
   }
 }
 
+/**
+ * The photo step hotlinked whatever URL the admin pasted (postimg.cc). That host
+ * has served learners a "503 Service Unavailable" image and blank boxes, so copy
+ * the photo into our own public bucket on save, the same way mock tests do.
+ */
+async function mirrorMiniDiagnosisPhotos(rows: Array<{ task_type: string; content: Record<string, unknown> }>) {
+  const photoRows = rows.filter((r) => r.task_type === "write_about_photo");
+  if (photoRows.length === 0) return;
+  try {
+    await ensureMockImageBucket();
+  } catch (err) {
+    console.error("[mini-diagnosis/save] could not ensure mock-images bucket", err);
+    return;
+  }
+  for (const row of photoRows) {
+    row.content = await mirrorImagesInContent(row.content ?? {});
+  }
+}
+
 export async function POST(req: Request) {
   const auth = await ensureAdmin();
   if ("error" in auth) return auth.error;
@@ -134,6 +154,8 @@ export async function POST(req: Request) {
       content: row.content,
     })),
   );
+
+  await mirrorMiniDiagnosisPhotos(parsed.rows);
 
   const { data: existingSet, error: lookupErr } = await supabase
     .from("mini_diagnosis_sets")
