@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ClassVocabPanel } from "@/components/class-vocab/ClassVocabPanel";
 import { AdminWritingStarters } from "@/components/practice/AdminWritingStarters";
 import { EssayHintPanel } from "@/components/writing/EssayHintPanel";
 import { EssayPatternPicker } from "@/components/writing/EssayPatternPicker";
@@ -16,6 +17,7 @@ import { BrutalPanel } from "@/components/ui/BrutalPanel";
 import { useEffectiveTier } from "@/hooks/useEffectiveTier";
 import { useVipAiFeedbackGate } from "@/hooks/useVipAiFeedbackGate";
 import { GradingProgressLoader } from "@/components/ui/GradingProgressLoader";
+import { writingVocabInput } from "@/lib/class-vocab/match";
 import { pullContentBankSnapshotFromSupabase } from "@/lib/content-bank-sync";
 import { stashReportForNavigation } from "@/lib/grading-report-handoff";
 import {
@@ -529,6 +531,9 @@ export function ReadWriteSession({
           <div className={phase === "iw-follow" ? "grid gap-4 md:grid-cols-2" : ""}>
             <div>
               <p className="text-sm font-bold text-neutral-900">{topic.promptEn}</p>
+              {phase === "iw-write" ? (
+                <ClassVocabPanel task="write" {...writingVocabInput(topic)} answer={essay} compact className="mt-3" />
+              ) : null}
               <textarea
                 value={essay}
                 onChange={(e) => setEssay(e.target.value)}
@@ -590,6 +595,10 @@ export function ReadWriteSession({
             </div>
           ) : null}
         </BrutalPanel>
+      ) : null}
+
+      {phase === "iw-prep" || phase === "prep-pick" || phase === "prep-run" ? (
+        <ClassVocabPanel task="write" {...writingVocabInput(topic)} />
       ) : null}
 
       <EssayHintPanel unlocked={forceUnlockHints || effectiveTier === "vip"} />
@@ -696,6 +705,7 @@ export function ReadWriteSession({
       {phase === "write" ? (
         <BrutalPanel title="Your essay (min. 50 words)">
           <EssayPatternPicker />
+          <ClassVocabPanel task="write" {...writingVocabInput(topic)} answer={essay} compact className="mb-3" />
           <textarea
             value={essay}
             onChange={(e) => setEssay(e.target.value)}

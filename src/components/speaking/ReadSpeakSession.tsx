@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { ClassVocabPanel } from "@/components/class-vocab/ClassVocabPanel";
 import { SpeakingHintPanel } from "@/components/speaking/SpeakingHintPanel";
 import {
   SpeakingNotesCard,
@@ -356,6 +357,7 @@ export function ReadSpeakSession({
             </button>
           </div>
         </div>
+        <ClassVocabPanel task="speak" prompt={selectedQuestion.promptEn} context={topic.titleEn} />
         {isVip ? <SpeakingNotesEditor api={notesApi} /> : null}
         </>
       ) : null}
@@ -377,6 +379,7 @@ export function ReadSpeakSession({
             พร้อมพูดแล้ว →
           </button>
         </div>
+        <ClassVocabPanel task="speak" prompt={selectedQuestion.promptEn} context={topic.titleEn} />
         {isVip ? <SpeakingNotesEditor api={notesApi} /> : null}
         </>
       ) : null}
@@ -447,6 +450,15 @@ export function ReadSpeakSession({
               </button>
             )
           ) : null}
+
+          <ClassVocabPanel
+            task="speak"
+            prompt={selectedQuestion.promptEn}
+            context={topic.titleEn}
+            answer={transcript}
+            compact
+            className="mt-3"
+          />
 
           <TeacherSamplePlayer
             target={{

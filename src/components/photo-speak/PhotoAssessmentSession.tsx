@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ClassVocabPanel } from "@/components/class-vocab/ClassVocabPanel";
 import { AdminWritingStarters } from "@/components/practice/AdminWritingStarters";
 import { WritePhotoHintPanel } from "@/components/photo-speak/WritePhotoHintPanel";
 import { PhotoAttributionCaption } from "@/components/photo-speak/PhotoAttributionCaption";
@@ -367,6 +368,14 @@ export function PhotoAssessmentSession({
           />
           <p className="mt-3 text-sm font-bold text-neutral-900">{item.prompt_en}</p>
           <p className="mt-1 text-sm text-neutral-700">{item.prompt_th}</p>
+          <ClassVocabPanel
+            task="photo"
+            prompt={item.title_en}
+            context={topic}
+            answer={transcript}
+            compact
+            className="mt-4"
+          />
 
           <div className="mt-4 flex flex-wrap gap-2">
             {!listening ? (
