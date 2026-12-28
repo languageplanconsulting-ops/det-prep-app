@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRevealSfx } from "@/hooks/useRevealSfx";
 import { useMemo } from "react";
+import { ClassVocabPanel } from "@/components/class-vocab/ClassVocabPanel";
 import { SpeakingAnnotatedTranscript } from "@/components/speaking/SpeakingAnnotatedTranscript";
 import { SpeakingVocabularyUpgradePanel } from "@/components/speaking/SpeakingVocabularyUpgradePanel";
 import { AddToNotebookButton } from "@/components/writing/AddToNotebookButton";
@@ -21,6 +22,7 @@ import { resolveGrammarFixDisplay } from "@/lib/grammar-fix-display";
 import { NOTEBOOK_BUILTIN } from "@/lib/notebook-storage";
 import { LANDING_PAGE_GRID_BG } from "@/lib/landing-page-visual";
 import { WRITING_RUBRIC_WEIGHTS, withStudyPackDefaults } from "@/lib/writing-report";
+import { writingVocabInput } from "@/lib/class-vocab/match";
 import { getTopicById } from "@/lib/writing-storage";
 import type { SpeakingVocabularyUpgrade } from "@/types/speaking";
 import type {
@@ -416,6 +418,13 @@ export function WritingReportView({
           />
         </div>
       </BrutalPanel>
+
+      <ClassVocabPanel
+        variant="report"
+        task="write"
+        {...writingVocabInput(topic ?? { titleEn: fullReport.topicTitleEn, promptEn: "" })}
+        answer={[mainSubmission, ...(fullReport.followUpResponses ?? []).map((f) => f.answerPunctuated ?? f.answer)].join(" ")}
+      />
 
       {vocabUpgrades && vocabUpgrades.length > 0 ? (
         <SpeakingVocabularyUpgradePanel

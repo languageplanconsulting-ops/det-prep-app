@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRevealSfx } from "@/hooks/useRevealSfx";
+import { ClassVocabPanel } from "@/components/class-vocab/ClassVocabPanel";
 import { AddToNotebookButton } from "@/components/writing/AddToNotebookButton";
 import { CriterionToPerfectPanel } from "@/components/reports/CriterionToPerfectPanel";
 import { ProductionReportLandingHero } from "@/components/production/ProductionReportLandingHero";
@@ -222,6 +223,14 @@ export function InteractiveSpeakingReportView({
                 ))}
               </ul>
             </BrutalPanel>
+
+            <ClassVocabPanel
+              variant="report"
+              task="speak"
+              prompt={report.turns[0]?.questionEn ?? ""}
+              context={report.scenarioTitleEn}
+              answer={report.conversationRecap.map((r) => r.answerPunctuated).join(" ")}
+            />
 
             <SpeakingVocabularyUpgradePanel
               upgrades={report.vocabularyUpgradeSuggestions ?? []}

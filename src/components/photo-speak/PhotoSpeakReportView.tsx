@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRevealSfx } from "@/hooks/useRevealSfx";
+import { ClassVocabPanel } from "@/components/class-vocab/ClassVocabPanel";
 import { AddToNotebookButton } from "@/components/writing/AddToNotebookButton";
 import { CriterionToPerfectPanel } from "@/components/reports/CriterionToPerfectPanel";
 import { FullReportNotebookButton } from "@/components/writing/FullReportNotebookButton";
@@ -278,6 +279,8 @@ export function PhotoSpeakReportView({
           />
         </div>
       </BrutalPanel>
+
+      <ClassVocabPanel variant="report" task="photo" prompt={report.topicTitleEn} answer={submission} />
 
       <SpeakingVocabularyUpgradePanel
         upgrades={report.vocabularyUpgradeSuggestions ?? []}

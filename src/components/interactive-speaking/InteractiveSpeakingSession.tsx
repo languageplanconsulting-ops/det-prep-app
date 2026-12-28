@@ -4,6 +4,7 @@ import Link from "next/link";
 import { SpeechPunctuationNote } from "@/components/speaking/SpeechPunctuationNote";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ClassVocabPanel } from "@/components/class-vocab/ClassVocabPanel";
 import { GradingProgressLoader } from "@/components/ui/GradingProgressLoader";
 import { BrutalPanel } from "@/components/ui/BrutalPanel";
 import { StudySessionBoundary } from "@/components/practice/StudySessionBoundary";
@@ -895,6 +896,12 @@ export function InteractiveSpeakingSession({
           <div className="mt-6">
             <InteractiveSpeakingHintPanel unlocked={effectiveTier === "vip"} />
           </div>
+          <ClassVocabPanel
+            task="speak"
+            prompt={scenario.starterQuestionEn}
+            context={scenario.titleEn}
+            className="mt-4"
+          />
 
           <div className="mt-8 space-y-6">
             {phase === "intro" ? (
